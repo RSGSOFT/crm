@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 0d440bd (history of this folder reset on 2026-11-27: the repository is new and empty, no commits yet; 0d440bd no longer exists here, see the 2026-11-27 entry) -->
+<!-- last-recorded-commit: 6ac6ce7 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -416,3 +416,19 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 #### Open items / next steps
 - The owner has to give the address of the new repository. Nothing is committed or pushed (commit only when the owner asks).
 - Earlier line "the platform is still uncommitted (HEAD is the old CRM)" is now out of date: HEAD has no commits at all.
+
+### Later the same day: new remote, first commit pushed (`6ac6ce7`)
+
+#### Done
+- The owner added a remote themselves: https://github.com/RSGSOFT/crm.git (branch `main`). It already held the owner's own first commit `b23aede` "first commit" with only `README.md` (git shows it as a 16-byte binary file, probably UTF-16; left as it is, the owner was told).
+- The owner said "commit". The whole project was committed as `6ac6ce7` "Add RSG Service CRM: Telegram bot core, admin panel, tickets and clients" (296 files) and pushed to origin/main; the remote head was confirmed to be `6ac6ce7`.
+- Checked before committing: the staged files held no `.env`, no SQLite file, no `vendor` or `node_modules`, and no API-key or bot-token patterns.
+- This is the first commit of the project in the new history. Everything recorded earlier today as "uncommitted" is now in `6ac6ce7`.
+
+#### Decisions
+- Marker note: `last-recorded-commit` now points to `6ac6ce7` in the new history. The old marker `0d440bd` and the hashes in older entries still refer to the old history (see the entry above).
+
+#### Open items / next steps
+- Uncommitted on top of `6ac6ce7`: `CLAUDE.md` (one decision line about the repository) and this file.
+- Waiting on the owner: first install on the server by `docs/DEPLOY.md`, or build E1 (learning mode) first. The executor recommended installing first.
+- Question 8 (management group, day and hour of the weekly report) is still open.
