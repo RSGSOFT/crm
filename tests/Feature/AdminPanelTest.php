@@ -75,9 +75,11 @@ class AdminPanelTest extends TestCase
         $this->get('/panel/tickets')->assertOk();
         $this->get('/admin/clients')->assertOk();
 
-        foreach (['bots', 'knowledge-documents', 'test-questions', 'checks', 'chats', 'bots/'.$this->bot->uuid.'/teach'] as $path) {
+        foreach (['bots', 'knowledge-documents', 'test-questions', 'checks', 'bots/'.$this->bot->uuid.'/teach'] as $path) {
             $this->get('/admin/'.$path)->assertForbidden();
         }
+
+        $this->get('/panel/chats')->assertForbidden();
     }
 
     public function test_the_ceo_can_look_but_not_change_anything(): void

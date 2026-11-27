@@ -33,9 +33,10 @@ class Show extends Component
 
     public ?string $notice = null;
 
-    public function mount(int $ticket): void
+    public function mount(string $ticket): void
     {
-        $this->ticketId = $ticket;
+        // The address carries the uuid; a ticket of another workspace does not exist for this person.
+        $this->ticketId = (int) WorkspaceScope::apply(ConversationCase::query())->where('uuid', $ticket)->firstOrFail()->id;
         $this->assignee = (string) ($this->ticket()->assigned_contact_id ?? '');
     }
 
@@ -92,7 +93,7 @@ class Show extends Component
     private function ticket(): ConversationCase
     {
         return WorkspaceScope::apply(ConversationCase::query())
-            ->with(['conversation.contact', 'company', 'location', 'assignee', 'openedBy', 'closedBy'])
+            ->with(['conversation.contact', 'conversation.tags', 'company', 'location', 'assignee', 'openedBy', 'closedBy'])
             ->findOrFail($this->ticketId);
     }
 }

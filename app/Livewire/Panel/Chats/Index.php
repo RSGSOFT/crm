@@ -1,0 +1,266 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire\Panel\Chats;
+
+use App\Enums\CaseStatus;
+use App\Enums\ChatPurpose;
+use App\Enums\ChatType;
+use App\Enums\ConversationSource;
+use App\Filament\Support\WorkspaceScope;
+use App\Models\Bot;
+use App\Models\Company;
+use App\Models\CompanyLocation;
+use App\Models\Conversation;
+use App\Models\Tag;
+use App\Speech\SpeechToText;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+/**
+ * Every real chat of the bot: groups and private chats. For each chat an admin
+ * sets whether voice messages are turned into text, what the chat is for and
+ * which client it belongs to.
+ */
+#[Layout('layouts.panel')]
+class Index extends Component
+{
+    use WithPagination;
+
+    #[Url]
+    public string $kind = '';
+
+    #[Url]
+    public string $purpose = '';
+
+    #[Url]
+    public string $search = '';
+
+    #[Url]
+    public string $tag = '';
+
+    /** Name of a tag being added to the list. */
+    public string $newTag = '';
+
+    /** @var list<string> ids of the tags ticked for the chat being edited */
+    public array $editTags = [];
+
+    /** The chat whose purpose and client are being edited. */
+    public ?int $editing = null;
+
+    public string $editPurpose = 'client';
+
+    public string $editCompany = '';
+
+    public string $editLocation = '';
+
+    public ?string $notice = null;
+
+    public function mount(): void
+    {
+        // Operators work tickets only; chats are for admins and the CEO.
+        abort_unless(WorkspaceScope::seesBotScreens(), 403);
+    }
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['kind', 'purpose', 'search', 'tag'], true)) {
+            $this->resetPage();
+        }
+
+        if ($property === 'editCompany') {
+            $this->editLocation = '';
+        }
+    }
+
+    /**
+     * Voice messages of one chat: "bot" (as set for the bot), "1" (listen) or "0" (do not listen).
+     */
+    public function setVoice(int $chatId, string $value): void
+    {
+        $chat = $this->chat($chatId);
+
+        $chat->update(['listen_voice' => match ($value) {
+            '1' => true,
+            '0' => false,
+            default => null,
+        }]);
+
+        $this->notice = __('Saved');
+    }
+
+    /**
+     * The setting every chat of a bot follows unless it has its own: "default", "1" or "0".
+     */
+    public function setBotVoice(int $botId, string $value): void
+    {
+        $bot = WorkspaceScope::apply(Bot::query())->findOrFail($botId);
+
+        abort_unless(WorkspaceScope::canTeach($bot->workspace_id), 403);
+
+        $bot->update(['listen_voice' => match ($value) {
+            '1' => true,
+            '0' => false,
+            default => null,
+        }]);
+
+        $this->notice = __('Saved');
+    }
+
+    /**
+     * Adds a tag to the list admins pick from.
+     */
+    public function addTag(): void
+    {
+        $workspaceId = array_key_first(WorkspaceScope::teachableWorkspaces());
+
+        abort_if($workspaceId === null, 403);
+
+        $name = trim((string) preg_replace('/\s+/u', ' ', $this->newTag));
+
+        $this->resetErrorBag('newTag');
+
+        if ($name === '' || mb_strlen($name) > 64) {
+            $this->addError('newTag', __('A tag needs a name of at most 64 characters.'));
+
+            return;
+        }
+
+        // Compared in PHP: database case folding of Cyrillic differs between MySQL and SQLite.
+        $exists = Tag::where('workspace_id', $workspaceId)->get()->contains(fn (Tag $tag): bool => mb_strtolower($tag->name) === mb_strtolower($name));
+
+        if ($exists) {
+            $this->addError('newTag', __('This tag already exists.'));
+
+            return;
+        }
+
+        Tag::create(['workspace_id' => $workspaceId, 'name' => $name]);
+        $this->newTag = '';
+        $this->notice = __('Saved');
+    }
+
+    /**
+     * Deletes a tag everywhere: it is taken off every chat that had it.
+     */
+    public function removeTag(int $tagId): void
+    {
+        $tag = WorkspaceScope::apply(Tag::query())->findOrFail($tagId);
+
+        abort_unless(WorkspaceScope::canTeach($tag->workspace_id), 403);
+
+        $tag->delete();
+
+        if ($this->tag === (string) $tagId) {
+            $this->tag = '';
+        }
+
+        $this->notice = __('Removed');
+    }
+
+    public function edit(int $chatId): void
+    {
+        $chat = $this->chat($chatId);
+
+        $this->editing = $chat->id;
+        $this->editPurpose = $chat->purpose->value;
+        $this->editCompany = (string) ($chat->company_id ?? '');
+        $this->editLocation = (string) ($chat->company_location_id ?? '');
+        $this->editTags = $chat->tags()->pluck('tags.id')->map(fn ($id): string => (string) $id)->all();
+    }
+
+    public function cancel(): void
+    {
+        $this->editing = null;
+    }
+
+    public function save(): void
+    {
+        $chat = $this->chat((int) $this->editing);
+
+        $purpose = ChatPurpose::from($this->editPurpose);
+        $companyId = $purpose === ChatPurpose::Client && ctype_digit($this->editCompany) ? (int) $this->editCompany : null;
+        $locationId = $companyId !== null && ctype_digit($this->editLocation) ? (int) $this->editLocation : null;
+
+        abort_unless($companyId === null || array_key_exists($companyId, $this->companies($chat->workspace_id)), 403);
+        abort_unless($locationId === null || array_key_exists($locationId, $this->locations($companyId)), 403);
+
+        $tagIds = array_map('intval', array_filter($this->editTags, 'ctype_digit'));
+        $allowed = Tag::where('workspace_id', $chat->workspace_id)->pluck('id')->all();
+
+        abort_unless(array_diff($tagIds, $allowed) === [], 403);
+
+        $chat->update(['purpose' => $purpose, 'company_id' => $companyId, 'company_location_id' => $locationId]);
+        $chat->tags()->sync($tagIds);
+
+        // Open tickets of the chat follow it; closed ones keep the client they had.
+        $chat->cases()->where('status', CaseStatus::Open)->update(['company_id' => $companyId, 'company_location_id' => $locationId]);
+
+        $this->editing = null;
+        $this->notice = __('Saved');
+    }
+
+    public function render(SpeechToText $speech): View
+    {
+        $chats = WorkspaceScope::apply(Conversation::query())
+            ->where('source', ConversationSource::Live)
+            ->with(['bot', 'contact', 'company', 'location', 'tags'])
+            ->when(ctype_digit($this->tag), fn (Builder $query) => $query->whereHas('tags', fn (Builder $tags) => $tags->whereKey((int) $this->tag)))
+            ->when(ChatType::tryFrom($this->kind) !== null, fn (Builder $query) => $query->where('chat_type', $this->kind))
+            ->when(ChatPurpose::tryFrom($this->purpose) !== null, fn (Builder $query) => $query->where('purpose', $this->purpose))
+            ->when(trim($this->search) !== '', fn (Builder $query) => $query->where('title', 'like', '%'.addcslashes(trim($this->search), '%_\\').'%'))
+            ->orderByDesc('last_message_at')
+            ->paginate(25);
+
+        $editingChat = $this->editing === null ? null : $chats->getCollection()->firstWhere('id', $this->editing);
+
+        return view('livewire.panel.chats.index', [
+            'chats' => $chats,
+            'bots' => WorkspaceScope::apply(Bot::query())->orderBy('id')->get(),
+            'speechReady' => $speech->isConfigured(),
+            'platformListens' => (bool) config('bots.voice.listen'),
+            'purposes' => ChatPurpose::options(),
+            'tags' => WorkspaceScope::apply(Tag::query())->withCount('conversations')->orderBy('name')->get(),
+            'canManageTags' => WorkspaceScope::teachableWorkspaces() !== [],
+            'companies' => $editingChat === null ? [] : $this->companies($editingChat->workspace_id),
+            'locations' => ctype_digit($this->editCompany) ? $this->locations((int) $this->editCompany) : [],
+        ])->title(__('Chats'));
+    }
+
+    /**
+     * A real chat the person may change; anything else does not exist for them.
+     */
+    private function chat(int $chatId): Conversation
+    {
+        $chat = WorkspaceScope::apply(Conversation::query())->where('source', ConversationSource::Live)->findOrFail($chatId);
+
+        abort_unless(WorkspaceScope::canTeach($chat->workspace_id), 403);
+
+        return $chat;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function companies(int $workspaceId): array
+    {
+        return WorkspaceScope::apply(Company::query())->where('workspace_id', $workspaceId)->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function locations(?int $companyId): array
+    {
+        if ($companyId === null || ! WorkspaceScope::apply(Company::query())->whereKey($companyId)->exists()) {
+            return [];
+        }
+
+        return CompanyLocation::where('company_id', $companyId)->orderBy('name')->pluck('name', 'id')->all();
+    }
+}

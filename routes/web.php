@@ -3,12 +3,14 @@
 use App\Http\Middleware\DevAutoLogin;
 use App\Http\Middleware\EnsurePanelAccess;
 use App\Http\Middleware\SetLocale;
+use App\Livewire\Panel\Chats\Index as ChatIndex;
 use App\Livewire\Panel\Dashboard;
 use App\Livewire\Panel\Login;
 use App\Livewire\Panel\Settings\Tasks;
 use App\Livewire\Panel\Settings\Webhook;
 use App\Livewire\Panel\Tickets\Index as TicketIndex;
 use App\Livewire\Panel\Tickets\Show as TicketShow;
+use App\Models\ConversationCase;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +43,8 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
     Route::middleware(EnsurePanelAccess::class)->group(function (): void {
         Route::get('/', Dashboard::class)->name('dashboard');
         Route::get('/tickets', TicketIndex::class)->name('tickets.index');
-        Route::get('/tickets/{ticket}', TicketShow::class)->whereNumber('ticket')->name('tickets.show');
+        Route::get('/tickets/{ticket}', TicketShow::class)->whereUuid('ticket')->name('tickets.show');
+        Route::get('/chats', ChatIndex::class)->name('chats.index');
         Route::get('/settings/webhook', Webhook::class)->name('settings.webhook');
         Route::get('/settings/tasks', Tasks::class)->name('settings.tasks');
     });
@@ -49,4 +52,5 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
 
 // Screens already moved to the new panel: old addresses keep working.
 Route::redirect('/admin/tickets', '/panel/tickets');
-Route::get('/admin/tickets/{ticket}', fn (int $ticket) => redirect()->route('panel.tickets.show', ['ticket' => $ticket]))->whereNumber('ticket');
+Route::redirect('/admin/chats', '/panel/chats');
+Route::get('/admin/tickets/{ticket}', fn (int $ticket) => redirect()->route('panel.tickets.show', ['ticket' => ConversationCase::findOrFail($ticket)->uuid]))->whereNumber('ticket');

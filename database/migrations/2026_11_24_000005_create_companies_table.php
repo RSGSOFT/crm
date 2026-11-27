@@ -14,6 +14,8 @@ return new class extends Migration
         Schema::create('companies', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
+            // Used in page addresses instead of the number.
+            $table->uuid('uuid')->unique();
             $table->string('name');
             $table->string('phone', 32)->nullable();
             $table->text('notes')->nullable();

@@ -40,7 +40,7 @@ final class Menu
                     self::old(__('Knowledge'), 'knowledge-documents', 'book-open'),
                     self::old(__('Test questions'), 'test-questions', 'question-mark-circle'),
                     self::old(__('Checks'), 'checks', 'clipboard-document-check'),
-                    self::old(__('Chats'), 'chats', 'chat-bubble-left-ellipsis'),
+                    self::item(__('Chats'), 'panel.chats.index', 'chat-bubble-left-ellipsis'),
                     self::old(__('Files'), 'files', 'paper-clip'),
                 ],
             ];

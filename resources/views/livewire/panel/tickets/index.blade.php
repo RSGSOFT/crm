@@ -23,6 +23,13 @@
                 <option value="{{ $value }}">{{ $label }}</option>
             @endforeach
         </select>
+
+        <select wire:model.live="tag" aria-label="{{ __('Tags') }}" class="rounded-lg border border-line bg-white px-3 py-2 text-sm">
+            <option value="">{{ __('Any tag') }}</option>
+            @foreach ($tags as $value => $label)
+                <option value="{{ $value }}">{{ $label }}</option>
+            @endforeach
+        </select>
     </div>
 
     <div class="overflow-x-auto rounded-xl border border-line bg-white">
@@ -42,12 +49,19 @@
                 @forelse ($tickets as $ticket)
                     <tr wire:key="ticket-{{ $ticket->id }}" class="hover:bg-ground">
                         <td class="px-4 py-3 tabular-nums">
-                            <a href="{{ route('panel.tickets.show', ['ticket' => $ticket->id]) }}" class="font-semibold text-accent hover:underline">#{{ $ticket->id }}</a>
+                            <a href="{{ route('panel.tickets.show', ['ticket' => $ticket->uuid]) }}" class="font-semibold text-accent hover:underline">#{{ $ticket->id }}</a>
                         </td>
                         <td class="max-w-md px-4 py-3">
-                            <a href="{{ route('panel.tickets.show', ['ticket' => $ticket->id]) }}" class="block">
+                            <a href="{{ route('panel.tickets.show', ['ticket' => $ticket->uuid]) }}" class="block">
                                 <span class="block truncate">{{ $ticket->topic ?? '—' }}</span>
                                 <span class="block truncate text-xs text-muted">{{ \App\Crm\TicketPresenter::chatName($ticket->conversation) }}</span>
+                                @if ($ticket->conversation?->tags->isNotEmpty())
+                                    <span class="mt-1 flex flex-wrap gap-1">
+                                        @foreach ($ticket->conversation->tags as $item)
+                                            <span class="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent">{{ $item->name }}</span>
+                                        @endforeach
+                                    </span>
+                                @endif
                             </a>
                         </td>
                         <td class="px-4 py-3">{{ $ticket->company?->name ?? __('not linked') }}</td>

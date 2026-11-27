@@ -15,6 +15,7 @@ use App\Models\Conversation;
 use App\Models\EvalCase;
 use App\Models\KnowledgeDocument;
 use App\Models\Message;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Releases\ReleaseManager;
@@ -138,6 +139,10 @@ class DemoSeeder extends Seeder
             'company_location_id' => $chilonzor->id,
             'last_message_at' => now()->subMinutes(12),
         ]);
+
+        $tags = collect(['Mijoz', 'Yetkazib beruvchi', 'Distribyutor', 'Buyurtmalar', 'Texnik yordam'])
+            ->mapWithKeys(fn (string $name): array => [$name => Tag::create(['workspace_id' => $bot->workspace_id, 'name' => $name])]);
+        $group->tags()->sync([$tags['Mijoz']->id, $tags['Texnik yordam']->id]);
 
         // An open ticket nobody has answered yet.
         $this->say($group, $cashier, 'Касса на втором этаже не печатает чек', MessageStatus::Skipped);

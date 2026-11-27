@@ -8,6 +8,7 @@ use App\Enums\CaseStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * One issue inside a chat, with a start and an end.
@@ -15,6 +16,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class ConversationCase extends Model
 {
     protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        static::creating(function (ConversationCase $ticket): void {
+            $ticket->uuid ??= (string) Str::uuid();
+        });
+    }
 
     protected function casts(): array
     {

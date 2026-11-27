@@ -14,6 +14,8 @@ return new class extends Migration
         Schema::create('conversation_cases', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('workspace_id')->constrained()->cascadeOnDelete();
+            // Used in page addresses and in the public link for the client; the number stays for people.
+            $table->uuid('uuid')->unique();
             $table->foreignId('bot_id')->constrained()->cascadeOnDelete();
             $table->foreignId('conversation_id')->constrained()->cascadeOnDelete();
             $table->foreignId('opened_by_contact_id')->nullable()->constrained('contacts')->nullOnDelete();

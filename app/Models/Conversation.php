@@ -12,6 +12,7 @@ use Database\Factories\ConversationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Conversation extends Model
@@ -54,6 +55,14 @@ class Conversation extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(CompanyLocation::class, 'company_location_id');
+    }
+
+    /**
+     * Labels an admin put on this chat; a chat can have several.
+     */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class)->orderBy('name');
     }
 
     public function contact(): BelongsTo

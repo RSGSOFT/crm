@@ -13,7 +13,7 @@ use App\Enums\ConversationSource;
 use App\Filament\Resources\Companies\Pages\CreateCompany;
 use App\Filament\Resources\Companies\Pages\EditCompany;
 use App\Filament\Resources\Contacts\Pages\ListContacts;
-use App\Filament\Resources\Conversations\Pages\ListConversations;
+use App\Livewire\Panel\Chats\Index as ChatIndex;
 use App\Livewire\Panel\Tickets\Index as TicketIndex;
 use App\Livewire\Panel\Tickets\Show as TicketShow;
 use App\Models\Bot;
@@ -22,6 +22,7 @@ use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationCase;
 use App\Models\Message;
+use App\Models\Tag;
 use App\Models\User;
 use App\Sandbox\SandboxChat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -107,6 +108,28 @@ class TicketsTest extends TestCase
         $this->assertSame(ContactKind::Client, $contact->kind);
     }
 
+    public function test_one_client_has_several_groups_and_one_person_writes_in_groups_of_different_clients(): void
+    {
+        $korzinka = $this->company();
+        $makro = Company::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'Makro']);
+        Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'company_id' => $korzinka->id]);
+        Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-501', 'company_id' => $korzinka->id]);
+        Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-600', 'company_id' => $makro->id]);
+
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 1, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Весы не включаются', 2, ['chat' => ['id' => -501, 'type' => 'group', 'title' => 'Korzinka Sergeli']]));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Сканер не читает', 3, ['chat' => ['id' => -600, 'type' => 'group', 'title' => 'Makro']]));
+
+        $this->assertSame(3, ConversationCase::count(), 'Each group has its own ticket.');
+        $this->assertSame(2, $korzinka->tickets()->count());
+        $this->assertSame(2, $korzinka->conversations()->count());
+        $this->assertSame($makro->id, ConversationCase::where('topic', 'Сканер не читает')->sole()->company_id, 'The ticket belongs to the client of the group it was written in.');
+
+        $person = Contact::where('external_id', '777')->sole();
+        $this->assertSame(1, Contact::count(), 'The same Telegram user is one contact in every group.');
+        $this->assertSame($korzinka->id, $person->company_id, 'The person stays with the client of the first group they wrote in.');
+    }
+
     public function test_in_a_private_chat_the_client_comes_from_the_person(): void
     {
         $company = $this->company();
@@ -172,7 +195,7 @@ class TicketsTest extends TestCase
         Livewire::test(TicketIndex::class)->set('status', 'resolved')->assertDontSee('Касса не печатает чек');
         Livewire::test(TicketIndex::class)->set('search', 'сканер')->assertDontSee('Касса не печатает чек');
 
-        Livewire::test(TicketShow::class, ['ticket' => $ticket->id])
+        Livewire::test(TicketShow::class, ['ticket' => $ticket->uuid])
             ->set('assignee', (string) $staff->id)
             ->call('assign')
             ->assertHasNoErrors()
@@ -184,8 +207,9 @@ class TicketsTest extends TestCase
         $this->assertSame(TicketTracker::CLOSED_BY_HAND, $ticket->closed_reason);
         $this->assertSame($operator->id, $ticket->closed_by_user_id);
 
-        $this->get('/panel/tickets/'.$foreign->id)->assertNotFound();
-        $this->get('/admin/tickets/'.$ticket->id)->assertRedirect('/panel/tickets/'.$ticket->id);
+        $this->get('/panel/tickets/'.$foreign->uuid)->assertNotFound();
+        $this->get('/panel/tickets/'.$ticket->id)->assertNotFound();
+        $this->get('/admin/tickets/'.$ticket->id)->assertRedirect('/panel/tickets/'.$ticket->uuid);
     }
 
     public function test_the_ticket_page_shows_the_chat_id_the_sender_ids_and_the_whole_chat(): void
@@ -198,7 +222,7 @@ class TicketsTest extends TestCase
         $ticket = ConversationCase::orderByDesc('id')->firstOrFail();
         $this->actingAs($this->member('ceo'));
 
-        $this->get('/panel/tickets/'.$ticket->id)
+        $this->get('/panel/tickets/'.$ticket->uuid)
             ->assertOk()
             ->assertSee('chat_id -500')
             ->assertSee('from_id 777')
@@ -209,7 +233,7 @@ class TicketsTest extends TestCase
             ->assertDontSee('Старый вопрос')
             ->assertDontSee('Close the ticket');
 
-        Livewire::test(TicketShow::class, ['ticket' => $ticket->id])
+        Livewire::test(TicketShow::class, ['ticket' => $ticket->uuid])
             ->set('wholeChat', true)
             ->assertSee('Старый вопрос')
             ->call('close')
@@ -253,23 +277,63 @@ class TicketsTest extends TestCase
         $foreign = Company::create(['workspace_id' => Bot::factory()->create()->workspace_id, 'name' => 'Foreign']);
         $this->actingAs($this->member('admin'));
 
-        Livewire::test(ListConversations::class)
-            ->callTableAction('link', $chat, ['purpose' => 'client', 'company_id' => $company->id, 'company_location_id' => $location->id])
-            ->assertHasNoTableActionErrors();
+        Livewire::test(ChatIndex::class)
+            ->call('edit', $chat->id)
+            ->set('editCompany', (string) $company->id)
+            ->set('editLocation', (string) $location->id)
+            ->call('save')
+            ->assertHasNoErrors();
 
         $this->assertSame($company->id, $chat->fresh()->company_id);
         $this->assertSame($location->id, ConversationCase::sole()->company_location_id);
 
-        Livewire::test(ListConversations::class)
-            ->callTableAction('link', $chat, ['purpose' => 'client', 'company_id' => $foreign->id])
-            ->assertHasTableActionErrors(['company_id']);
-
+        Livewire::test(ChatIndex::class)->call('edit', $chat->id)->set('editCompany', (string) $foreign->id)->call('save')->assertForbidden();
         $this->assertSame($company->id, $chat->fresh()->company_id, 'A client of another workspace is refused.');
 
-        Livewire::test(ListConversations::class)->callTableAction('link', $chat, ['purpose' => 'operators']);
+        Livewire::test(ChatIndex::class)->call('edit', $chat->id)->set('editPurpose', 'operators')->call('save');
 
         $this->assertSame(ChatPurpose::Operators, $chat->fresh()->purpose);
         $this->assertNull($chat->fresh()->company_id);
+    }
+
+    public function test_an_admin_adds_tags_puts_several_on_one_chat_and_filters_chats_and_tickets_by_them(): void
+    {
+        $this->postUpdate($this->bot, $this->telegramUpdate('Нужно 20 сканеров', 1, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 2, ['chat' => ['id' => -600, 'type' => 'group', 'title' => 'Makro support']]));
+        $chat = Conversation::where('external_chat_id', '-500')->sole();
+        $this->actingAs($this->member('admin'));
+
+        Livewire::test(ChatIndex::class)
+            ->set('newTag', ' Distribyutor ')->call('addTag')->assertHasNoErrors()
+            ->set('newTag', 'Buyurtmalar')->call('addTag')
+            ->set('newTag', 'distribyutor')->call('addTag')->assertHasErrors('newTag')
+            ->set('newTag', '')->call('addTag')->assertHasErrors('newTag');
+
+        $distributor = Tag::where('name', 'Distribyutor')->sole();
+        $orders = Tag::where('name', 'Buyurtmalar')->sole();
+        $this->assertSame(2, Tag::count());
+
+        Livewire::test(ChatIndex::class)
+            ->call('edit', $chat->id)
+            ->set('editTags', [(string) $distributor->id, (string) $orders->id])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(['Buyurtmalar', 'Distribyutor'], $chat->fresh()->tags->pluck('name')->all(), 'One chat carries several tags.');
+
+        Livewire::test(ChatIndex::class)->set('tag', (string) $orders->id)->assertSee('Korzinka support')->assertDontSee('Makro support');
+        Livewire::test(TicketIndex::class)->set('tag', (string) $orders->id)->assertSee('Нужно 20 сканеров')->assertDontSee('Касса зависла');
+        $this->get('/panel/tickets/'.ConversationCase::where('topic', 'Нужно 20 сканеров')->sole()->uuid)->assertSee('Distribyutor');
+
+        $foreign = Tag::create(['workspace_id' => Bot::factory()->create()->workspace_id, 'name' => 'Foreign tag']);
+        Livewire::test(ChatIndex::class)->call('edit', $chat->id)->set('editTags', [(string) $foreign->id])->call('save')->assertForbidden();
+        Livewire::test(ChatIndex::class)->call('removeTag', $foreign->id)->assertNotFound();
+
+        Livewire::test(ChatIndex::class)->call('removeTag', $orders->id);
+        $this->assertSame(['Distribyutor'], $chat->fresh()->tags->pluck('name')->all(), 'A deleted tag leaves every chat.');
+
+        $this->actingAs($this->member('ceo'));
+        Livewire::test(ChatIndex::class)->set('newTag', 'X')->call('addTag')->assertForbidden();
     }
 
     public function test_a_person_is_marked_as_our_employee_or_linked_to_a_client(): void

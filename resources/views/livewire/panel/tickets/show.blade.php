@@ -23,6 +23,13 @@
                 <dt class="text-muted">{{ __('Chat') }}</dt>
                 <dd class="mt-0.5 font-medium">{{ \App\Crm\TicketPresenter::chatName($ticket->conversation) }}</dd>
                 <dd class="font-mono text-xs text-muted">chat_id {{ $ticket->conversation?->external_chat_id ?? '—' }}</dd>
+                @if ($ticket->conversation?->tags->isNotEmpty())
+                    <dd class="mt-1 flex flex-wrap gap-1">
+                        @foreach ($ticket->conversation->tags as $item)
+                            <span class="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent">{{ $item->name }}</span>
+                        @endforeach
+                    </dd>
+                @endif
             </div>
             <div>
                 <dt class="text-muted">{{ __('Opened by') }}</dt>

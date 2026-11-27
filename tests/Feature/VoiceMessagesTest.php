@@ -6,7 +6,7 @@ namespace Tests\Feature;
 
 use App\Enums\MessageStatus;
 use App\Filament\Resources\Bots\Pages\EditBot;
-use App\Filament\Resources\Conversations\Pages\ListConversations;
+use App\Livewire\Panel\Chats\Index as ChatIndex;
 use App\Models\Bot;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -199,32 +199,57 @@ class VoiceMessagesTest extends TestCase
         $this->assertNull($this->bot->fresh()->listen_voice);
     }
 
-    public function test_a_teacher_sets_listening_for_one_chat_and_sees_only_real_chats_of_their_workspace(): void
+    public function test_an_admin_sets_listening_for_one_chat_and_sees_only_real_chats_of_their_workspace(): void
     {
         $chat = Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'title' => 'Store support']);
-        $sandbox = Conversation::factory()->create(['bot_id' => $this->bot->id, 'source' => 'test', 'title' => 'Sandbox chat']);
-        $foreign = Conversation::factory()->group()->create(['title' => 'Foreign group']);
+        Conversation::factory()->create(['bot_id' => $this->bot->id, 'source' => 'test', 'title' => 'Sandbox chat']);
+        Conversation::factory()->group()->create(['title' => 'Foreign group']);
         $this->actingAs($this->teacher());
 
-        Livewire::test(ListConversations::class)
-            ->assertCanSeeTableRecords([$chat])
-            ->assertCanNotSeeTableRecords([$sandbox, $foreign])
-            ->callTableAction('voice', $chat, ['listen_voice' => '0'])
-            ->assertHasNoTableActionErrors();
+        $this->get('/panel/chats')
+            ->assertOk()
+            ->assertSee('Store support')
+            ->assertSee('chat_id '.$chat->external_chat_id)
+            ->assertSee('Now: turned into text')
+            ->assertDontSee('Sandbox chat')
+            ->assertDontSee('Foreign group');
 
+        Livewire::test(ChatIndex::class)->call('setVoice', $chat->id, '0')->assertSee('Now: not turned into text');
         $this->assertFalse($chat->fresh()->listen_voice);
 
-        Livewire::test(ListConversations::class)->callTableAction('voice', $chat, ['listen_voice' => 'bot']);
-
+        Livewire::test(ChatIndex::class)->call('setVoice', $chat->id, 'bot');
         $this->assertNull($chat->fresh()->listen_voice);
     }
 
-    public function test_the_ceo_cannot_change_listening(): void
+    public function test_the_setting_for_all_chats_is_changed_on_the_same_page_and_a_missing_key_is_shown(): void
     {
-        $chat = Conversation::factory()->group()->create(['bot_id' => $this->bot->id]);
-        $this->actingAs($this->teacher('ceo'));
+        $chat = Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'title' => 'Store support']);
+        $this->actingAs($this->teacher());
 
-        Livewire::test(ListConversations::class)->assertTableActionHidden('voice', $chat);
+        Livewire::test(ChatIndex::class)->call('setBotVoice', $this->bot->id, '0')->assertSee('Now: not turned into text');
+        $this->assertFalse($this->bot->fresh()->listen_voice);
+        $this->assertFalse($chat->fresh()->listensToVoice());
+
+        Livewire::test(ChatIndex::class)->call('setBotVoice', $this->bot->id, 'default');
+        $this->assertNull($this->bot->fresh()->listen_voice);
+
+        config(['bots.voice.neuronai.api_key' => null]);
+        $this->get('/panel/chats')->assertSee('NEURONAI_API_KEY is empty');
+    }
+
+    public function test_the_ceo_sees_chats_but_cannot_change_listening_and_a_foreign_chat_is_refused(): void
+    {
+        $chat = Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'title' => 'Store support']);
+        $foreign = Conversation::factory()->group()->create(['title' => 'Foreign group']);
+
+        $this->actingAs($this->teacher('ceo'));
+        $this->get('/panel/chats')->assertOk()->assertSee('Store support')->assertDontSee('wire:click="edit(', false);
+        Livewire::test(ChatIndex::class)->call('setVoice', $chat->id, '0')->assertForbidden();
+        Livewire::test(ChatIndex::class)->call('setBotVoice', $this->bot->id, '0')->assertForbidden();
+        $this->assertNull($chat->fresh()->listen_voice);
+
+        $this->actingAs($this->teacher());
+        Livewire::test(ChatIndex::class)->call('setVoice', $foreign->id, '1')->assertNotFound();
     }
 
     private function teacher(string $role = 'admin'): User

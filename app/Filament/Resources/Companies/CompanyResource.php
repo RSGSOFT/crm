@@ -40,6 +40,8 @@ class CompanyResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    protected static ?string $recordRouteKeyName = 'uuid';
+
     protected static ?int $navigationSort = 2;
 
     public static function getNavigationLabel(): string

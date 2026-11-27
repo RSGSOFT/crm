@@ -15,7 +15,7 @@
         </header>
 
         @forelse ($tickets as $ticket)
-            <a href="{{ route('panel.tickets.show', ['ticket' => $ticket->id]) }}" class="flex items-center gap-4 border-b border-line px-5 py-3 text-sm last:border-b-0 hover:bg-ground">
+            <a href="{{ route('panel.tickets.show', ['ticket' => $ticket->uuid]) }}" class="flex items-center gap-4 border-b border-line px-5 py-3 text-sm last:border-b-0 hover:bg-ground">
                 <span class="w-12 shrink-0 tabular-nums text-muted">#{{ $ticket->id }}</span>
                 <span class="min-w-0 flex-1 truncate">{{ $ticket->topic ?? '—' }}</span>
                 <span class="hidden w-48 shrink-0 truncate text-muted md:block">{{ $ticket->company?->name ?? __('not linked') }}</span>
