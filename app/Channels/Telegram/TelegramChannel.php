@@ -201,6 +201,26 @@ final class TelegramChannel implements Channel
     }
 
     /**
+     * Where Telegram currently sends this bot's updates, and how delivery goes.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannelException
+     */
+    public function webhookInfo(Bot $bot): array
+    {
+        return $this->call($bot->token, 'getWebhookInfo');
+    }
+
+    /**
+     * @throws ChannelException
+     */
+    public function deleteWebhook(Bot $bot): void
+    {
+        $this->call($bot->token, 'deleteWebhook');
+    }
+
+    /**
      * Sends a file Telegram already has, by its file id.
      *
      * @throws ChannelException

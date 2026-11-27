@@ -43,6 +43,14 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canAccessPanel(Panel $panel): bool
     {
+        return $this->canOpenPanel();
+    }
+
+    /**
+     * A platform admin, or a member of at least one workspace.
+     */
+    public function canOpenPanel(): bool
+    {
         return $this->is_platform_admin || $this->workspaces()->exists();
     }
 

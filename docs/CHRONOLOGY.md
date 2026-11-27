@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 6ac6ce7 -->
+<!-- last-recorded-commit: b321692 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -432,3 +432,27 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Uncommitted on top of `6ac6ce7`: `CLAUDE.md` (one decision line about the repository) and this file.
 - Waiting on the owner: first install on the server by `docs/DEPLOY.md`, or build E1 (learning mode) first. The executor recommended installing first.
 - Question 8 (management group, day and hour of the weekly report) is still open.
+
+### Later the same day: owner's commit `b321692`; panel moves from Filament to Livewire + Tailwind (staged, uncommitted)
+
+#### Done
+- Owner's own commit `b321692` ("sdf sdaf asdf asd") updated `CLAUDE.md` and this file; pushed as the head of origin/main after `6ac6ce7`. Marker moved to `b321692`.
+- Staged, not committed:
+  - `.gitignore`: `CLAUDE.md` and `.claude/` are ignored and removed from tracking (they stay on disk; they remain in the history of `6ac6ce7` and `b321692`). `public/build` is no longer ignored and the compiled assets are staged.
+  - Tailwind 4 through Vite: a Filament theme (`resources/css/filament/admin/theme.css`, `->viteTheme()`); `resources/css/app.css` scans our own views and Livewire components; `package-lock.json` added. Livewire 4.4 is now a direct requirement in `composer.json`.
+  - Telegram bot from `.env`: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_NAME` go through `BotSeeder` (called by `DatabaseSeeder` after `AdminSeeder`) into the new `App\Channels\Telegram\BotInstaller`, also used by `bots:create` and `bots:set-webhook`. The token is still stored encrypted in the database.
+  - Webhook settings screen: `TelegramChannel::webhookInfo()` and `deleteWebhook()`; shows where Telegram sends updates, pending count and last delivery error; buttons connect / check / disconnect; token and secret never shown; admins only. Exists in the old panel (`/admin/settings/webhook`) and the new one.
+  - Start of the Filament replacement: a hand-built panel on Livewire + Tailwind at `/panel`: layouts, login with rate limiting, logout, language switch, role-based side menu (`App\Panel\Menu`; items for screens not yet rebuilt link to the old `/admin` addresses), an overview page (open tickets, waiting for first answer, clients, our employees, latest open tickets) and Settings -> Telegram webhook. The old Filament panel keeps working.
+  - Tests: `TelegramWebhookSettingsTest` (6), `PanelTest` (5). Full suite 209 tests, all passing on SQLite. New pages return 200 on the local server with the compiled stylesheet.
+  - `docs/PRODUCT.md` build-order table has a new row for the panel replacement; `docs/DEPLOY.md` changed; `CLAUDE.md` (local only now) has sections on the new panel and the bot from `.env`.
+
+#### Decisions
+- Owner's words, in order: "claude.md and .claude folder should be in gitignore"; "for admin use tailwind and livewire so public/build should be in git"; asked what "no filement" meant, the owner chose "just not in git" for Filament's own style files, then "i need livewire and tailwind", then "no need filament replace with tailwind livewire admin panel". Result: the brief's "Filament from stage 3" is cancelled; the panel is to be the owner's own on Livewire and Tailwind.
+- Bot token in `.env`: the owner asked "where is telegram bot token in .env and need menu on settings for webhook". This departs from the brief's rule that tokens live only in the database; done at the owner's request.
+- Gradual replacement (screens moved one by one, Filament removed at the end) is the executor's choice, not the owner's.
+
+#### Open items / next steps
+- Nobody has looked at the new panel in a browser (the browser tool was not connected).
+- Not yet moved to the new panel: tickets, clients, contacts, bots (settings, teach, test chat), knowledge, test questions, checks, chats, files.
+- Composer reports 6 security advisories in 4 Symfony packages (routing, http-kernel, mailer, html-sanitizer); not updated, the owner was asked.
+- Staged work is waiting for the owner's "commit".

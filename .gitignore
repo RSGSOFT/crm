@@ -1,8 +1,6 @@
 *.log
 .DS_Store
-.env
-.env.backup
-.env.production
+.env*
 .phpactor.json
 .phpunit.result.cache
 /.codex
@@ -14,7 +12,6 @@
 /.zed
 /auth.json
 /node_modules
-/public/build
 /public/css/filament
 /public/fonts-manifest.dev.json
 /public/fonts/filament
@@ -30,6 +27,6 @@ Homestead.yaml
 Thumbs.db
 
 # Claude Code
-/.claude/*
-!/.claude/agents/
+/.claude/
+/CLAUDE.md
 /.mcp.json

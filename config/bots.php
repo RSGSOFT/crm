@@ -96,6 +96,16 @@ return [
         'connect_timeout' => (int) env('TELEGRAM_CONNECT_TIMEOUT', 5),
 
         /*
+        | The bot of this install. `php artisan db:seed` creates it from the token
+        | (Database\Seeders\BotSeeder). In the database the token is stored encrypted.
+        */
+        'default_bot' => [
+            'token' => env('TELEGRAM_BOT_TOKEN'),
+            'name' => env('TELEGRAM_BOT_NAME', 'RSG Support'),
+            'workspace' => env('TELEGRAM_BOT_WORKSPACE', 'RSG'),
+        ],
+
+        /*
         | Platform default for when a bot answers in a group chat. Each bot can
         | override it in its own settings (bots.group_reply_mode):
         |   mention_or_reply - only when mentioned or replied to (default)

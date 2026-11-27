@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Channels\Exceptions\ChannelException;
+use App\Channels\Telegram\BotInstaller;
 use App\Channels\Telegram\TelegramChannel;
 use App\Models\Bot;
 use Illuminate\Console\Command;
@@ -16,7 +17,7 @@ class BotsSetWebhook extends Command
 
     protected $description = 'Register the bot webhook (with its secret token) in Telegram';
 
-    public function handle(TelegramChannel $telegram): int
+    public function handle(TelegramChannel $telegram, BotInstaller $installer): int
     {
         $key = (string) $this->argument('bot');
         $bot = Str::isUuid($key) ? Bot::where('uuid', $key)->first() : Bot::find((int) $key);
@@ -27,9 +28,7 @@ class BotsSetWebhook extends Command
             return self::FAILURE;
         }
 
-        $path = route('telegram.webhook', ['bot' => $bot->uuid], absolute: false);
-        $base = rtrim((string) ($this->option('url') ?: config('app.url')), '/');
-        $url = $base.$path;
+        $url = $installer->webhookUrl($bot, $this->option('url') ?: null);
 
         if (! str_starts_with($url, 'https://')) {
             $this->error("Telegram accepts only HTTPS webhooks, got: {$url}. Set APP_URL or pass --url=https://...");

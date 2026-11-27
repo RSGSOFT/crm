@@ -24,6 +24,8 @@
 
 ### 1.3. Файл `.env`
 
+Файла `.env.example` в git нет (решение владельца 2026-11-27), поэтому после `git clone` на сервере его не будет. Загрузите `.env.example` со своей машины на сервер вручную (SFTP или панель хостинга) в папку проекта, затем:
+
 ```sh
 cd ~/bot
 cp .env.example .env
@@ -193,3 +195,18 @@ php artisan platform:check
 2. Вернуть прошлый код (`git checkout` прошлой версии или прошлый архив), `composer install --no-dev --optimize-autoloader`.
 3. Если миграции уже прошли: восстановить базу из копии шага 1 (`gunzip < файл.sql.gz | mysql -u DB_USERNAME -p DB_DATABASE`). Сообщения, пришедшие после копии, при этом теряются.
 4. `php artisan optimize:clear && php artisan optimize && php artisan up`.
+
+## Стили админки
+
+Собранные стили (`public/build`) лежат в git, на сервере ничего собирать не нужно и Node не нужен. Если после обновления админка выглядит без оформления, проверьте, что папка `public/build` и файл `public/build/manifest.json` на сервере есть.
+
+На машине разработчика после правки шаблонов или css: `npm install` (один раз), `npm run build`, затем закоммитить `public/build`.
+
+## Бот и webhook через `.env` и панель
+
+Вместо `bots:create` и `bots:set-webhook` можно так:
+
+1. В `.env` вписать `TELEGRAM_BOT_TOKEN=` (токен от @BotFather) и при желании `TELEGRAM_BOT_NAME=`.
+2. `php artisan config:clear`, затем `php artisan db:seed --force`, затем `php artisan optimize`. Сидер проверит токен в Telegram и создаст бота; повторный запуск безопасен.
+3. Войти в панель: `https://ваш-домен/panel`, раздел Sozlamalar → Telegram webhook, кнопка «Ulash» (подключить). `APP_URL` должен быть публичным https-адресом.
+4. На той же странице видно, куда Telegram шлёт сообщения и была ли ошибка доставки.
