@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\TelegramWebhook;
+use App\Livewire\Panel\Settings\Webhook;
 use App\Models\Bot;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,7 +58,7 @@ class TelegramWebhookSettingsTest extends TestCase
         $this->fakeTelegram(['url' => '', 'pending_update_count' => 0]);
         $this->actingAs($this->member($bot, 'admin'));
 
-        $this->get('/admin/settings/webhook')
+        $this->get('/panel/settings/webhook')
             ->assertOk()
             ->assertSee('Not connected')
             ->assertSee('https://crm.example.uz/tg/'.$bot->uuid)
@@ -74,7 +74,7 @@ class TelegramWebhookSettingsTest extends TestCase
         $this->fakeTelegram(['url' => $url, 'pending_update_count' => 3, 'allowed_updates' => ['message', 'callback_query']]);
         $this->actingAs($this->member($bot, 'admin'));
 
-        $page = Livewire::test(TelegramWebhook::class)->call('connect', $bot->id)->assertSee('Connected')->assertSee('3');
+        $page = Livewire::test(Webhook::class)->call('connect', $bot->id)->assertSee('Connected')->assertSee('3');
 
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/setWebhook')
             && $request['url'] === $url
@@ -93,7 +93,7 @@ class TelegramWebhookSettingsTest extends TestCase
         $this->fakeTelegram(['url' => '']);
         $this->actingAs($this->member($bot, 'admin'));
 
-        Livewire::test(TelegramWebhook::class)->call('connect', $bot->id);
+        Livewire::test(Webhook::class)->call('connect', $bot->id);
 
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/setWebhook'));
     }
@@ -104,12 +104,12 @@ class TelegramWebhookSettingsTest extends TestCase
         $foreign = Bot::factory()->create(['name' => 'Foreign bot']);
         $this->fakeTelegram(['url' => '']);
 
-        $this->actingAs($this->member($bot, 'ceo'))->get('/admin/settings/webhook')->assertForbidden();
-        $this->actingAs($this->member($bot, 'operator'))->get('/admin/settings/webhook')->assertForbidden();
+        $this->actingAs($this->member($bot, 'ceo'))->get('/panel/settings/webhook')->assertForbidden();
+        $this->actingAs($this->member($bot, 'operator'))->get('/panel/settings/webhook')->assertForbidden();
 
         $this->actingAs($this->member($bot, 'admin'));
-        $this->get('/admin/settings/webhook')->assertOk()->assertDontSee('Foreign bot');
-        Livewire::test(TelegramWebhook::class)->call('connect', $foreign->id)->assertForbidden();
+        $this->get('/panel/settings/webhook')->assertOk()->assertDontSee('Foreign bot');
+        Livewire::test(Webhook::class)->call('connect', $foreign->id)->assertForbidden();
     }
 
     private function member(Bot $bot, string $role): User

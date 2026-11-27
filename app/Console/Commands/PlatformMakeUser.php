@@ -20,7 +20,7 @@ class PlatformMakeUser extends Command
         {--role=operator : Role in that workspace: admin, ceo or operator}
         {--password : Ask for a new password for an existing person}';
 
-    protected $description = 'Create a person who can log into /admin, or change their access';
+    protected $description = 'Create a person who can log into /panel, or change their access';
 
     public function handle(): int
     {
@@ -99,7 +99,7 @@ class PlatformMakeUser extends Command
             $this->line("  {$membership->name}: {$membership->pivot->role}");
         }
 
-        $this->line('Login page: '.url('/admin'));
+        $this->line('Login page: '.route('panel.login'));
 
         return self::SUCCESS;
     }

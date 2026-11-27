@@ -6,10 +6,10 @@ namespace App\Livewire\Panel;
 
 use App\Enums\CaseStatus;
 use App\Enums\ContactKind;
-use App\Filament\Support\WorkspaceScope;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\ConversationCase;
+use App\Panel\WorkspaceScope;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;

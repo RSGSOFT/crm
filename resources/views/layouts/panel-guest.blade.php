@@ -8,12 +8,12 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="flex min-h-full items-center justify-center bg-navy p-6 text-ink antialiased">
-    <div class="w-full max-w-sm">
+<body class="flex min-h-full items-center justify-center bg-navy p-4 text-ink antialiased sm:p-6">
+    <main class="w-full max-w-sm">
         <div class="mb-6 text-center text-xl font-semibold text-white">{{ config('app.name') }}</div>
-        <div class="rounded-2xl bg-white p-8 shadow-xl">
+        <div class="rounded-card bg-surface p-6 shadow-xl sm:p-8">
             {{ $slot }}
         </div>
-    </div>
+    </main>
 </body>
 </html>

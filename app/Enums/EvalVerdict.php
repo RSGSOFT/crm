@@ -26,7 +26,7 @@ enum EvalVerdict: string
     public function color(): string
     {
         return match ($this) {
-            self::Pending => 'gray',
+            self::Pending => 'neutral',
             self::Pass => 'success',
             self::Fail => 'danger',
             self::Error => 'warning',

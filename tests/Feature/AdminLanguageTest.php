@@ -26,24 +26,24 @@ class AdminLanguageTest extends TestCase
         config(['app.locale' => 'uz']);
         app()->setLocale('uz');
 
-        $this->get('/admin/bots')->assertOk()->assertSee('Botlar')->assertSee('Sinov savollari')->assertSee('Bilimlar');
+        $this->get('/panel/bots')->assertOk()->assertSee('Botlar')->assertSee('Sinov savollari')->assertSee('Bilimlar');
     }
 
     public function test_a_person_can_switch_the_language_and_the_choice_is_remembered(): void
     {
         app()->setLocale('uz');
 
-        $response = $this->from('/admin/bots')->post('/admin/locale/ru');
+        $response = $this->from('/panel/bots')->post('/panel/locale/ru');
 
-        $response->assertRedirect('/admin/bots')->assertCookie('locale', 'ru');
+        $response->assertRedirect('/panel/bots')->assertCookie('locale', 'ru');
 
-        $this->withCookie('locale', 'ru')->get('/admin/bots')->assertOk()->assertSee('Проверочные вопросы')->assertDontSee('Sinov savollari');
+        $this->withCookie('locale', 'ru')->get('/panel/bots')->assertOk()->assertSee('Проверочные вопросы')->assertDontSee('Sinov savollari');
     }
 
     public function test_an_unknown_language_is_refused(): void
     {
-        $this->post('/admin/locale/xx')->assertNotFound();
-        $this->withCookie('locale', 'xx')->get('/admin/bots')->assertOk()->assertSee('Test questions');
+        $this->post('/panel/locale/xx')->assertNotFound();
+        $this->withCookie('locale', 'xx')->get('/panel/bots')->assertOk()->assertSee('Test questions');
     }
 
     public function test_every_text_has_an_uzbek_and_a_russian_wording(): void

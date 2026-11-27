@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Shows the admin panel in the language the person picked (kept in a cookie).
+ * Shows the panel in the language the person picked (kept in a cookie).
  * Without a choice the panel uses APP_LOCALE.
  */
 class SetLocale

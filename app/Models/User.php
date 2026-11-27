@@ -6,8 +6,6 @@ namespace App\Models;
 
 use App\Enums\WorkspaceRole;
 use Database\Factories\UserFactory;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,12 +14,12 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * A person who logs into the admin panel. A platform admin sees every
+ * A person who logs into the panel. A platform admin sees every
  * workspace; anyone else sees the workspaces they are a member of.
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -36,14 +34,6 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'is_platform_admin' => 'boolean',
         ];
-    }
-
-    /**
-     * A platform admin, or a member of at least one workspace.
-     */
-    public function canAccessPanel(Panel $panel): bool
-    {
-        return $this->canOpenPanel();
     }
 
     /**

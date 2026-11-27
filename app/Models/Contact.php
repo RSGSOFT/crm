@@ -22,11 +22,6 @@ class Contact extends Model
         return ['meta' => 'array', 'kind' => ContactKind::class];
     }
 
-    public function company(): BelongsTo
-    {
-        return $this->belongsTo(Company::class);
-    }
-
     public function isStaff(): bool
     {
         return $this->kind === ContactKind::Staff;

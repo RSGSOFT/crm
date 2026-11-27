@@ -27,6 +27,8 @@ final class TicketTracker
 
     public const CLOSED_BY_SILENCE = 'silence';
 
+    public function __construct(private readonly Clients $clients) {}
+
     /**
      * Called just before a message is saved: sets its ticket.
      */
@@ -40,7 +42,14 @@ final class TicketTracker
             // The lock keeps two messages arriving together from opening two tickets.
             $conversation = Conversation::whereKey($message->conversation_id)->lockForUpdate()->first();
 
-            if ($conversation === null || $conversation->isSandbox() || ! $conversation->isClientChat()) {
+            if ($conversation === null || $conversation->isSandbox()) {
+                return;
+            }
+
+            // A new group gets a client named after it (or is recognised as our operators' group).
+            $this->clients->forGroup($conversation);
+
+            if (! $conversation->isClientChat()) {
                 return;
             }
 
@@ -61,7 +70,7 @@ final class TicketTracker
                         $ticket->assigned_contact_id ??= $contact->id;
                     }
                 } else {
-                    $this->linkToCompany($contact, $conversation);
+                    $this->markAsClientSide($contact);
                     $ticket ??= $this->open($conversation, $contact, $message);
                 }
             }
@@ -140,7 +149,8 @@ final class TicketTracker
             'bot_id' => $conversation->bot_id,
             'conversation_id' => $conversation->id,
             'opened_by_contact_id' => $contact?->id,
-            'company_id' => $conversation->company_id ?? $contact?->company_id,
+            // The client always comes from the chat. A private chat has none until an admin links it.
+            'company_id' => $conversation->company_id,
             'company_location_id' => $conversation->company_location_id,
             'status' => CaseStatus::Open,
             'topic' => $topic === '' ? null : $topic,
@@ -149,20 +159,13 @@ final class TicketTracker
     }
 
     /**
-     * A person who writes in a company's group and belongs to no company yet is that company's employee.
+     * A person who is not ours and writes in a client chat is a client's employee, until an admin says otherwise.
+     * People are not tied to one client: the same person may write in the groups of several.
      */
-    private function linkToCompany(?Contact $contact, Conversation $conversation): void
+    private function markAsClientSide(?Contact $contact): void
     {
-        if ($contact === null || $contact->company_id !== null || $conversation->company_id === null) {
-            return;
+        if ($contact !== null && $contact->kind === ContactKind::Unknown) {
+            $contact->update(['kind' => ContactKind::Client]);
         }
-
-        $contact->company_id = $conversation->company_id;
-
-        if ($contact->kind === ContactKind::Unknown) {
-            $contact->kind = ContactKind::Client;
-        }
-
-        $contact->save();
     }
 }

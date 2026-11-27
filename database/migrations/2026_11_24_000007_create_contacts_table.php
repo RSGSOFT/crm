@@ -22,8 +22,6 @@ return new class extends Migration
             $table->string('phone', 32)->nullable();
             // staff = our employee, client = the client's employee, unknown = not classified yet
             $table->string('kind', 16)->default('unknown');
-            // One Telegram user belongs to one company (clients only; empty for our staff).
-            $table->foreignId('company_id')->nullable()->constrained()->nullOnDelete();
             $table->json('meta')->nullable();
             $table->timestamps();
 

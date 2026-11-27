@@ -56,6 +56,6 @@ class AdminSeeder extends Seeder
             'is_platform_admin' => true,
         ])->save();
 
-        $this->command?->info("Admin {$email} created. Log in at /admin, then remove ADMIN_PASSWORD from .env.");
+        $this->command?->info("Admin {$email} created. Log in at /panel, then remove ADMIN_PASSWORD from .env.");
     }
 }

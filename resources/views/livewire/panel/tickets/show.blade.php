@@ -1,132 +1,114 @@
 <div class="space-y-6">
-    <a href="{{ route('panel.tickets.index') }}" class="text-sm font-medium text-accent hover:underline">← {{ __('All tickets') }}</a>
+    <x-ui.back-link :href="route('panel.tickets.index')">{{ __('All tickets') }}</x-ui.back-link>
 
     @if ($notice)
-        <div class="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ $notice }}</div>
+        <x-ui.notice>{{ $notice }}</x-ui.notice>
     @endif
 
-    <section class="rounded-xl border border-line bg-white">
-        <header class="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-            <h2 class="min-w-0 flex-1 truncate font-semibold">{{ $ticket->topic ?? '—' }}</h2>
-            <span @class(['rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                'bg-amber-100 text-amber-800' => $ticket->status === \App\Enums\CaseStatus::Open,
-                'bg-emerald-100 text-emerald-800' => $ticket->status === \App\Enums\CaseStatus::Resolved,
-                'bg-red-100 text-red-800' => $ticket->status === \App\Enums\CaseStatus::Abandoned])>{{ $ticket->status->label() }}</span>
-        </header>
+    <x-ui.card :title="$ticket->topic ?? '—'">
+        <x-slot:actions>
+            <x-ui.badge :color="\App\Crm\TicketPresenter::statusColor($ticket->status)">{{ $ticket->status->label() }}</x-ui.badge>
+        </x-slot:actions>
 
-        <dl class="grid grid-cols-1 gap-x-8 gap-y-4 px-5 py-5 text-sm sm:grid-cols-2 xl:grid-cols-3">
-            <div>
-                <dt class="text-muted">{{ __('Client') }}</dt>
-                <dd class="mt-0.5 font-medium">{{ $ticket->company?->name ?? __('not linked') }}{{ $ticket->location ? ' · '.$ticket->location->name : '' }}</dd>
-            </div>
-            <div>
-                <dt class="text-muted">{{ __('Chat') }}</dt>
-                <dd class="mt-0.5 font-medium">{{ \App\Crm\TicketPresenter::chatName($ticket->conversation) }}</dd>
-                <dd class="font-mono text-xs text-muted">chat_id {{ $ticket->conversation?->external_chat_id ?? '—' }}</dd>
+        <x-ui.details>
+            <x-ui.details.item :label="__('Client')">
+                {{ $ticket->company?->name ?? __('not linked') }}{{ $ticket->location ? ' · '.$ticket->location->name : '' }}
+            </x-ui.details.item>
+
+            <x-ui.details.item :label="__('Chat')">
+                {{ \App\Crm\TicketPresenter::chatName($ticket->conversation) }}
+                <div class="font-mono text-xs font-normal text-muted">chat_id {{ $ticket->conversation?->external_chat_id ?? '—' }}</div>
                 @if ($ticket->conversation?->tags->isNotEmpty())
-                    <dd class="mt-1 flex flex-wrap gap-1">
+                    <div class="mt-1 flex flex-wrap gap-1">
                         @foreach ($ticket->conversation->tags as $item)
-                            <span class="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent">{{ $item->name }}</span>
+                            <x-ui.badge color="accent">{{ $item->name }}</x-ui.badge>
                         @endforeach
-                    </dd>
+                    </div>
                 @endif
-            </div>
-            <div>
-                <dt class="text-muted">{{ __('Opened by') }}</dt>
-                <dd class="mt-0.5 font-medium">{{ $ticket->openedBy?->displayName() ?? '—' }}</dd>
-                <dd class="font-mono text-xs text-muted">from_id {{ $ticket->openedBy?->external_id ?? '—' }}{{ $ticket->openedBy?->username ? ' · @'.$ticket->openedBy->username : '' }}</dd>
-            </div>
-            <div>
-                <dt class="text-muted">{{ __('Opened') }}</dt>
-                <dd class="mt-0.5 font-medium">{{ $ticket->started_at?->timezone($timezone)->format('Y-m-d H:i') }}</dd>
-            </div>
-            <div>
-                <dt class="text-muted">{{ __('First answer after') }}</dt>
-                <dd class="mt-0.5 font-medium">{{ \App\Crm\TicketPresenter::span($ticket->started_at, $ticket->first_reply_at) ?? __('no answer yet') }}</dd>
-            </div>
-            <div>
-                <dt class="text-muted">{{ __('First answer by an employee after') }}</dt>
-                <dd class="mt-0.5 font-medium">{{ \App\Crm\TicketPresenter::span($ticket->started_at, $ticket->first_staff_reply_at) ?? __('no answer yet') }}</dd>
-            </div>
-            <div>
-                <dt class="text-muted">{{ __('Client\'s verdict') }}</dt>
-                <dd class="mt-0.5 font-medium">{{ \App\Crm\TicketPresenter::verdict($ticket) }}</dd>
-            </div>
+            </x-ui.details.item>
+
+            <x-ui.details.item :label="__('Opened by')">
+                {{ $ticket->openedBy?->displayName() ?? '—' }}
+                <div class="font-mono text-xs font-normal text-muted">from_id {{ $ticket->openedBy?->external_id ?? '—' }}{{ $ticket->openedBy?->username ? ' · @'.$ticket->openedBy->username : '' }}</div>
+            </x-ui.details.item>
+
+            <x-ui.details.item :label="__('Opened')">
+                {{ $ticket->started_at?->timezone($timezone)->format('Y-m-d H:i') }}
+            </x-ui.details.item>
+
+            <x-ui.details.item :label="__('First answer after')">
+                {{ \App\Crm\TicketPresenter::span($ticket->started_at, $ticket->first_reply_at) ?? __('no answer yet') }}
+            </x-ui.details.item>
+
+            <x-ui.details.item :label="__('First answer by an employee after')">
+                {{ \App\Crm\TicketPresenter::span($ticket->started_at, $ticket->first_staff_reply_at) ?? __('no answer yet') }}
+            </x-ui.details.item>
+
+            <x-ui.details.item :label="__('Client\'s verdict')">
+                {{ \App\Crm\TicketPresenter::verdict($ticket) }}
+            </x-ui.details.item>
+
             @unless ($ticket->isOpen())
-                <div>
-                    <dt class="text-muted">{{ __('Closed') }}</dt>
-                    <dd class="mt-0.5 font-medium">{{ $ticket->ended_at?->timezone($timezone)->format('Y-m-d H:i') }}</dd>
-                </div>
-                <div>
-                    <dt class="text-muted">{{ __('How it was closed') }}</dt>
-                    <dd class="mt-0.5 font-medium">{{ \App\Crm\TicketPresenter::closedHow($ticket) }}</dd>
-                </div>
+                <x-ui.details.item :label="__('Closed')">
+                    {{ $ticket->ended_at?->timezone($timezone)->format('Y-m-d H:i') }}
+                </x-ui.details.item>
+
+                <x-ui.details.item :label="__('How it was closed')">
+                    {{ \App\Crm\TicketPresenter::closedHow($ticket) }}
+                </x-ui.details.item>
             @endunless
-            <div>
-                <dt class="text-muted">{{ __('Employee') }}</dt>
+
+            <x-ui.details.item :label="__('Employee')">
                 @if ($canWork && $ticket->isOpen())
-                    <dd class="mt-1 flex items-center gap-2">
-                        <select wire:model="assignee" aria-label="{{ __('Employee') }}" class="rounded-lg border border-line bg-white px-3 py-1.5 text-sm">
+                    <div class="mt-1 flex flex-wrap items-center gap-2 font-normal">
+                        <x-ui.select :block="false" size="sm" wire:model="assignee" aria-label="{{ __('Employee') }}">
                             <option value="">{{ __('nobody yet') }}</option>
                             @foreach ($employees as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>
                             @endforeach
-                        </select>
-                        <button type="button" wire:click="assign" class="rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold hover:bg-ground">{{ __('Assign') }}</button>
-                    </dd>
+                        </x-ui.select>
+                        <x-ui.button size="sm" wire:click="assign">{{ __('Assign') }}</x-ui.button>
+                    </div>
                 @else
-                    <dd class="mt-0.5 font-medium">{{ $ticket->assignee?->displayName() ?? __('nobody yet') }}</dd>
+                    {{ $ticket->assignee?->displayName() ?? __('nobody yet') }}
                 @endif
-            </div>
-        </dl>
+            </x-ui.details.item>
+        </x-ui.details>
 
         @if ($canWork && $ticket->isOpen())
-            <footer class="border-t border-line px-5 py-4">
-                <button type="button" wire:click="close"
-                        wire:confirm="{{ __('The ticket is marked as solved. If the client writes again, a new ticket opens.') }}"
-                        class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            <x-slot:footer>
+                <x-ui.button variant="primary" wire:click="close"
+                             :confirm="__('The ticket is marked as solved. If the client writes again, a new ticket opens.')">
                     {{ __('Close the ticket') }}
-                </button>
-            </footer>
+                </x-ui.button>
+            </x-slot:footer>
         @endif
-    </section>
+    </x-ui.card>
 
-    <section class="rounded-xl border border-line bg-white">
-        <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-            <h2 class="font-semibold">{{ $wholeChat ? __('Whole chat') : __('Messages of this ticket') }}</h2>
-            <button type="button" wire:click="$toggle('wholeChat')" class="rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-semibold hover:bg-ground">
+    <x-ui.card :title="$wholeChat ? __('Whole chat') : __('Messages of this ticket')" :padded="false">
+        <x-slot:actions>
+            <x-ui.button size="sm" wire:click="$toggle('wholeChat')">
                 {{ $wholeChat ? __('Show only this ticket') : __('Show the whole chat') }}
-            </button>
-        </header>
+            </x-ui.button>
+        </x-slot:actions>
 
-        <div class="divide-y divide-line">
+        <x-ui.chat>
             @forelse ($messages as $message)
                 @php
                     $isBot = $message->role === \App\Enums\MessageRole::Assistant;
                     $isStaff = ! $isBot && $message->contact?->isStaff();
                     $outside = $wholeChat && $message->case_id !== $ticket->id;
                 @endphp
-                <div wire:key="message-{{ $message->id }}" @class(['px-5 py-3', 'bg-ground/60' => $outside])>
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                        <span class="font-semibold text-ink">{{ $isBot ? __('Bot') : ($message->contact?->displayName() ?? '—') }}</span>
-                        @if ($isBot)
-                            <span class="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-800">{{ __('Bot') }}</span>
-                        @elseif ($isStaff)
-                            <span class="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">{{ __('Our employee') }}</span>
-                        @endif
-                        @unless ($isBot)
-                            <span class="font-mono text-muted">from_id {{ $message->contact?->external_id ?? '—' }}</span>
-                        @endunless
-                        <span class="text-muted">{{ $message->created_at?->timezone($timezone)->format('Y-m-d H:i') }}</span>
-                        @if ($outside)
-                            <span class="text-muted">{{ $message->case_id ? __('Ticket #:id', ['id' => $message->case_id]) : __('outside tickets') }}</span>
-                        @endif
-                    </div>
-                    <div class="mt-1 whitespace-pre-wrap break-words text-sm">{{ $message->displayText() }}</div>
-                </div>
+                <x-ui.chat.message wire:key="message-{{ $message->id }}"
+                                   :who="$isBot ? 'bot' : ($isStaff ? 'staff' : 'customer')"
+                                   :name="$isBot ? __('Bot') : ($message->contact?->displayName() ?? '—')"
+                                   :from-id="$isBot ? null : ($message->contact?->external_id ?? '—')"
+                                   :time="$message->created_at?->timezone($timezone)->format('Y-m-d H:i')"
+                                   :ticket="$outside ? ($message->case_id ? __('Ticket #:id', ['id' => $message->case_id]) : __('outside tickets')) : null"
+                                   :dimmed="$outside">{{ $message->displayText() }}</x-ui.chat.message>
             @empty
-                <p class="px-5 py-8 text-center text-sm text-muted">{{ __('No messages.') }}</p>
+                <x-ui.empty>{{ __('No messages.') }}</x-ui.empty>
             @endforelse
-        </div>
-    </section>
+        </x-ui.chat>
+    </x-ui.card>
 </div>

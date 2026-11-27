@@ -7,34 +7,22 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="flex min-h-full flex-col bg-navy text-white antialiased">
-    <header class="flex items-center justify-between px-6 py-5 sm:px-10">
+<body class="on-dark flex min-h-full flex-col bg-navy text-white antialiased">
+    <header class="flex items-center justify-between gap-4 px-6 py-5 sm:px-10">
         <div class="text-lg font-semibold">{{ config('app.name') }}</div>
 
-        <div class="flex items-center gap-1 text-sm">
-            @foreach ((array) config('bots.admin.locales') as $locale => $name)
-                <form method="POST" action="{{ route('admin.locale', ['locale' => $locale]) }}">
-                    @csrf
-                    <button type="submit"
-                            @class(['rounded-md px-2 py-1 font-medium uppercase', 'bg-white text-navy' => app()->getLocale() === $locale, 'text-slate-300 hover:bg-white/10' => app()->getLocale() !== $locale])
-                            title="{{ $name }}">{{ $locale }}</button>
-                </form>
-            @endforeach
-        </div>
+        <x-ui.locale-switch tone="dark" />
     </header>
 
     <main class="flex flex-1 items-center px-6 py-16 sm:px-10">
         <div class="mx-auto w-full max-w-3xl">
-            <h1 class="text-4xl font-semibold leading-tight sm:text-5xl">{{ __('Service and support for RSG clients') }}</h1>
+            <h1 class="text-4xl leading-tight font-semibold sm:text-5xl">{{ __('Service and support for RSG clients') }}</h1>
             <p class="mt-6 max-w-2xl text-lg text-slate-300">
                 {{ __('RSG supplies retail solutions and POS equipment. This is the service desk where our team looks after the equipment and questions of our clients.') }}
             </p>
 
             <div class="mt-10">
-                <a href="{{ route('panel.login') }}"
-                   class="inline-block rounded-lg bg-accent px-6 py-3 text-base font-semibold text-white hover:bg-accent/90">
-                    {{ __('Log in for staff') }}
-                </a>
+                <x-ui.button :href="route('panel.login')" variant="primary" size="lg">{{ __('Log in for staff') }}</x-ui.button>
             </div>
         </div>
     </main>

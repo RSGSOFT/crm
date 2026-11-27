@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * On a developer machine only: opens the admin panel without the login form.
+ * On a developer machine only: opens the panel without the login form.
  *
  * Works when both hold: APP_ENV is "local" and ADMIN_AUTO_LOGIN names an existing
  * person. Anywhere else it does nothing, whatever the setting says.

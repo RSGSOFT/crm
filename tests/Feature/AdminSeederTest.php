@@ -25,7 +25,7 @@ class AdminSeederTest extends TestCase
         $this->assertSame('Boss', $admin->name);
         $this->assertTrue($admin->is_platform_admin);
         $this->assertTrue(Hash::check('correct horse battery', $admin->password));
-        $this->actingAs($admin)->get('/admin')->assertOk();
+        $this->actingAs($admin)->get('/panel')->assertOk();
     }
 
     public function test_running_it_again_keeps_the_password_the_person_has_set(): void

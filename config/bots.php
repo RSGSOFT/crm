@@ -177,7 +177,7 @@ return [
     ],
 
     /*
-    | Developer machine only: open /admin as this person without the login form.
+    | Developer machine only: open /panel as this person without the login form.
     | Ignored unless APP_ENV is "local" (see App\Http\Middleware\DevAutoLogin).
     */
     'admin' => [

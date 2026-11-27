@@ -52,11 +52,10 @@ php artisan knowledge:search 1 "кафолат"
 ### Админка (с этапа 3a)
 
 ```sh
-php artisan filament:assets
 php artisan platform:make-user you@example.uz --admin
 ```
 
-- [ ] Страница `https://ваш-домен/admin/login` открывается со стилями (не «голый» текст).
+- [ ] Страница `https://ваш-домен/panel/login` открывается со стилями (не «голый» текст).
 - [ ] Вход работает, список ботов виден.
 
 ### Проверка вопросов из cron (с этапа 3b)

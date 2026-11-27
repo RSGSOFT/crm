@@ -6,9 +6,9 @@ namespace App\Livewire\Panel\Tickets;
 
 use App\Crm\TicketPresenter;
 use App\Enums\CaseStatus;
-use App\Filament\Support\WorkspaceScope;
 use App\Models\ConversationCase;
 use App\Models\Tag;
+use App\Panel\WorkspaceScope;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;

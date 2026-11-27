@@ -1,27 +1,15 @@
 <form wire:submit="login" class="space-y-5">
     <h1 class="text-lg font-semibold">{{ __('Log in') }}</h1>
 
-    <div>
-        <label for="email" class="mb-1 block text-sm font-medium">{{ __('Email') }}</label>
-        <input id="email" type="email" wire:model="email" autocomplete="username" autofocus required
-               class="block w-full rounded-lg border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30">
-        @error('email') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-    </div>
+    <x-ui.field :label="__('Email')" for="email" error="email">
+        <x-ui.input id="email" type="email" wire:model="email" autocomplete="username" autofocus required error="email" />
+    </x-ui.field>
 
-    <div>
-        <label for="password" class="mb-1 block text-sm font-medium">{{ __('Password') }}</label>
-        <input id="password" type="password" wire:model="password" autocomplete="current-password" required
-               class="block w-full rounded-lg border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30">
-        @error('password') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-    </div>
+    <x-ui.field :label="__('Password')" for="password" error="password">
+        <x-ui.input id="password" type="password" wire:model="password" autocomplete="current-password" required error="password" />
+    </x-ui.field>
 
-    <label class="flex items-center gap-2 text-sm text-muted">
-        <input type="checkbox" wire:model="remember" class="size-4 rounded border-line text-accent">
-        {{ __('Remember me') }}
-    </label>
+    <x-ui.checkbox wire:model="remember" :label="__('Remember me')" />
 
-    <button type="submit" wire:loading.attr="disabled"
-            class="block w-full rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent/90 disabled:opacity-60">
-        {{ __('Log in') }}
-    </button>
+    <x-ui.button type="submit" variant="primary" class="w-full">{{ __('Log in') }}</x-ui.button>
 </form>

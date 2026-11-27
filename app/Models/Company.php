@@ -10,12 +10,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
- * A client of the workspace. A Telegram group belongs to one company,
- * and so does a person who writes to the bot.
+ * A client of the workspace. A Telegram group belongs to one company; a
+ * company can have several groups. People are not tied to a company.
  */
 class Company extends Model
 {
     protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return ['auto_created' => 'boolean'];
+    }
 
     protected static function booted(): void
     {
@@ -45,11 +50,6 @@ class Company extends Model
     public function conversations(): HasMany
     {
         return $this->hasMany(Conversation::class);
-    }
-
-    public function contacts(): HasMany
-    {
-        return $this->hasMany(Contact::class);
     }
 
     public function tickets(): HasMany

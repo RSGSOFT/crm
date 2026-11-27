@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace App\Livewire\Panel\Chats;
 
+use App\Crm\Clients;
 use App\Enums\CaseStatus;
 use App\Enums\ChatPurpose;
 use App\Enums\ChatType;
 use App\Enums\ConversationSource;
-use App\Filament\Support\WorkspaceScope;
 use App\Models\Bot;
 use App\Models\Company;
 use App\Models\CompanyLocation;
 use App\Models\Conversation;
 use App\Models\Tag;
+use App\Panel\WorkspaceScope;
 use App\Speech\SpeechToText;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,12 +61,6 @@ class Index extends Component
     public string $editLocation = '';
 
     public ?string $notice = null;
-
-    public function mount(): void
-    {
-        // Operators work tickets only; chats are for admins and the CEO.
-        abort_unless(WorkspaceScope::seesBotScreens(), 403);
-    }
 
     public function updated(string $property): void
     {
@@ -195,7 +190,12 @@ class Index extends Component
 
         abort_unless(array_diff($tagIds, $allowed) === [], 403);
 
+        $previous = $chat->company_id !== $companyId ? $chat->company : null;
+
         $chat->update(['purpose' => $purpose, 'company_id' => $companyId, 'company_location_id' => $locationId]);
+
+        // A client that was made from this group's name and is now used by nothing is not kept.
+        app(Clients::class)->dropIfUnused($previous);
         $chat->tags()->sync($tagIds);
 
         // Open tickets of the chat follow it; closed ones keep the client they had.
@@ -229,7 +229,7 @@ class Index extends Component
             'canManageTags' => WorkspaceScope::teachableWorkspaces() !== [],
             'companies' => $editingChat === null ? [] : $this->companies($editingChat->workspace_id),
             'locations' => ctype_digit($this->editCompany) ? $this->locations((int) $this->editCompany) : [],
-        ])->title(__('Chats'));
+        ])->title(__('Conversations'));
     }
 
     /**

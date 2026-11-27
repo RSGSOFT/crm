@@ -6,9 +6,9 @@ namespace App\Livewire\Panel\Tickets;
 
 use App\Crm\TicketPresenter;
 use App\Crm\TicketTracker;
-use App\Filament\Support\WorkspaceScope;
 use App\Models\ConversationCase;
 use App\Models\Message;
+use App\Panel\WorkspaceScope;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;

@@ -5,16 +5,12 @@ declare(strict_types=1);
 namespace App\Panel;
 
 use App\Enums\CaseStatus;
-use App\Filament\Support\WorkspaceScope;
 use App\Models\ConversationCase;
 use App\Models\User;
 
 /**
  * The side menu of the panel, by role: operators see the Service group only,
  * the CEO also sees the bot's screens, admins also see Settings.
- *
- * While the panel is being moved off Filament, an item whose screen is not
- * rebuilt yet points at the old address under /admin.
  */
 final class Menu
 {
@@ -26,9 +22,10 @@ final class Menu
         $groups = [[
             'label' => __('Service'),
             'items' => [
+                self::item(__('Conversations'), 'panel.chats.index', 'chat-bubble-left-right'),
                 self::item(__('Tickets'), 'panel.tickets.index', 'inbox-stack', self::openTickets()),
-                self::old(__('Clients'), 'clients', 'building-storefront'),
-                self::old(__('Contacts'), 'contacts', 'users'),
+                self::item(__('Clients'), 'panel.clients.index', 'building-storefront'),
+                self::item(__('Contacts'), 'panel.contacts.index', 'users'),
             ],
         ]];
 
@@ -36,12 +33,11 @@ final class Menu
             $groups[] = [
                 'label' => __('AI bot'),
                 'items' => [
-                    self::old(__('Bots'), 'bots', 'chat-bubble-left-right'),
-                    self::old(__('Knowledge'), 'knowledge-documents', 'book-open'),
-                    self::old(__('Test questions'), 'test-questions', 'question-mark-circle'),
-                    self::old(__('Checks'), 'checks', 'clipboard-document-check'),
-                    self::item(__('Chats'), 'panel.chats.index', 'chat-bubble-left-ellipsis'),
-                    self::old(__('Files'), 'files', 'paper-clip'),
+                    self::item(__('Bots'), 'panel.bots.index', 'cpu-chip'),
+                    self::item(__('Knowledge'), 'panel.knowledge.index', 'book-open'),
+                    self::item(__('Test questions'), 'panel.questions.index', 'question-mark-circle'),
+                    self::item(__('Checks'), 'panel.checks.index', 'clipboard-document-check'),
+                    self::item(__('Files'), 'panel.files.index', 'paper-clip'),
                 ],
             ];
         }
@@ -65,16 +61,6 @@ final class Menu
     private static function item(string $label, string $route, string $icon, ?string $badge = null): array
     {
         return ['label' => $label, 'url' => route($route), 'icon' => $icon, 'active' => request()->routeIs($route) || request()->routeIs(preg_replace('/\.index$/', '.*', $route)), 'badge' => $badge];
-    }
-
-    /**
-     * A screen that still lives in the old panel.
-     *
-     * @return array{label: string, url: string, icon: string, active: bool, badge: ?string}
-     */
-    private static function old(string $label, string $path, string $icon, ?string $badge = null): array
-    {
-        return ['label' => $label, 'url' => url('/admin/'.$path), 'icon' => $icon, 'active' => false, 'badge' => $badge];
     }
 
     private static function openTickets(): ?string

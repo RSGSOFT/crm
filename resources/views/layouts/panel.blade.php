@@ -11,32 +11,35 @@
 <body class="h-full bg-ground text-ink antialiased">
     @php($user = auth()->user())
 
-    <div class="flex min-h-full">
-        <aside class="hidden w-64 shrink-0 flex-col bg-navy text-slate-300 md:flex">
-            <a href="{{ route('panel.dashboard') }}" class="flex h-16 items-center px-6 text-lg font-semibold text-white">
+    <a href="#content"
+       class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">
+        {{ __('Skip to content') }}
+    </a>
+
+    {{-- On a narrow screen the menu is hidden; the button in the header opens it over the page. --}}
+    <div class="flex min-h-full" x-data="{ menu: false }" x-on:keydown.escape.window="menu = false">
+        <div x-show="menu" x-cloak x-on:click="menu = false" class="fixed inset-0 z-30 bg-navy/60 md:hidden" aria-hidden="true"></div>
+
+        <aside id="panel-menu"
+               class="on-dark hidden w-64 shrink-0 flex-col bg-navy text-slate-300 md:flex"
+               x-bind:class="menu && 'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:flex'">
+            <a href="{{ route('panel.dashboard') }}" class="flex h-16 shrink-0 items-center px-6 text-lg font-semibold text-white">
                 {{ config('app.name') }}
             </a>
 
-            <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-4">
-                <a href="{{ route('panel.dashboard') }}"
-                   @class(['flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', 'bg-white/10 text-white' => request()->routeIs('panel.dashboard'), 'hover:bg-white/5 hover:text-white' => ! request()->routeIs('panel.dashboard')])>
-                    <x-heroicon-o-squares-2x2 class="size-5" />
+            <nav aria-label="{{ __('Menu') }}" class="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+                <x-ui.nav-item :href="route('panel.dashboard')" icon="squares-2x2" :active="request()->routeIs('panel.dashboard')">
                     {{ __('Overview') }}
-                </a>
+                </x-ui.nav-item>
 
                 @foreach (\App\Panel\Menu::for($user) as $group)
                     <div>
-                        <div class="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">{{ $group['label'] }}</div>
+                        <div class="px-3 pb-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">{{ $group['label'] }}</div>
                         <div class="space-y-1">
                             @foreach ($group['items'] as $item)
-                                <a href="{{ $item['url'] }}"
-                                   @class(['flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', 'bg-white/10 text-white' => $item['active'], 'hover:bg-white/5 hover:text-white' => ! $item['active']])>
-                                    <x-dynamic-component :component="'heroicon-o-'.$item['icon']" class="size-5" />
-                                    <span class="flex-1">{{ $item['label'] }}</span>
-                                    @if ($item['badge'])
-                                        <span class="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">{{ $item['badge'] }}</span>
-                                    @endif
-                                </a>
+                                <x-ui.nav-item :href="$item['url']" :icon="$item['icon']" :active="$item['active']" :badge="$item['badge']">
+                                    {{ $item['label'] }}
+                                </x-ui.nav-item>
                             @endforeach
                         </div>
                     </div>
@@ -45,31 +48,27 @@
         </aside>
 
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="flex h-16 items-center justify-between gap-4 border-b border-line bg-white px-6">
-                <h1 class="truncate text-lg font-semibold">{{ $title ?? '' }}</h1>
+            <header class="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 sm:px-6">
+                <button type="button" class="rounded-control p-2 text-muted hover:bg-ground hover:text-ink md:hidden"
+                        x-on:click="menu = ! menu" x-bind:aria-expanded="menu.toString()" aria-controls="panel-menu" aria-label="{{ __('Menu') }}">
+                    <x-heroicon-o-bars-3 class="size-6" aria-hidden="true" />
+                </button>
 
-                <div class="flex items-center gap-4 text-sm">
-                    <div class="flex items-center gap-1">
-                        @foreach ((array) config('bots.admin.locales') as $locale => $name)
-                            <form method="POST" action="{{ route('admin.locale', ['locale' => $locale]) }}">
-                                @csrf
-                                <button type="submit"
-                                        @class(['rounded-md px-2 py-1 font-medium uppercase', 'bg-navy text-white' => app()->getLocale() === $locale, 'text-muted hover:bg-ground' => app()->getLocale() !== $locale])
-                                        title="{{ $name }}">{{ $locale }}</button>
-                            </form>
-                        @endforeach
-                    </div>
+                <h1 class="min-w-0 flex-1 truncate text-lg font-semibold">{{ $title ?? '' }}</h1>
 
-                    <span class="hidden text-muted sm:inline">{{ $user->name }}</span>
+                <div class="flex items-center gap-2 text-sm sm:gap-4">
+                    <x-ui.locale-switch />
+
+                    <span class="hidden max-w-48 truncate text-muted sm:inline">{{ $user->name }}</span>
 
                     <form method="POST" action="{{ route('panel.logout') }}">
                         @csrf
-                        <button type="submit" class="rounded-md px-2 py-1 font-medium text-muted hover:bg-ground hover:text-ink">{{ __('Log out') }}</button>
+                        <x-ui.button type="submit" variant="ghost" size="sm">{{ __('Log out') }}</x-ui.button>
                     </form>
                 </div>
             </header>
 
-            <main class="flex-1 p-6">
+            <main id="content" class="flex-1 p-4 sm:p-6">
                 {{ $slot }}
             </main>
         </div>

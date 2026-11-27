@@ -10,10 +10,10 @@ use App\Enums\CaseStatus;
 use App\Enums\ChatPurpose;
 use App\Enums\ContactKind;
 use App\Enums\ConversationSource;
-use App\Filament\Resources\Companies\Pages\CreateCompany;
-use App\Filament\Resources\Companies\Pages\EditCompany;
-use App\Filament\Resources\Contacts\Pages\ListContacts;
 use App\Livewire\Panel\Chats\Index as ChatIndex;
+use App\Livewire\Panel\Clients\Form as ClientForm;
+use App\Livewire\Panel\Clients\Index as ClientIndex;
+use App\Livewire\Panel\Contacts\Index as ContactIndex;
 use App\Livewire\Panel\Tickets\Index as TicketIndex;
 use App\Livewire\Panel\Tickets\Show as TicketShow;
 use App\Models\Bot;
@@ -103,9 +103,7 @@ class TicketsTest extends TestCase
         $this->assertSame($company->id, $ticket->company_id);
         $this->assertSame($location->id, $ticket->company_location_id);
 
-        $contact = Contact::where('external_id', '777')->sole();
-        $this->assertSame($company->id, $contact->company_id);
-        $this->assertSame(ContactKind::Client, $contact->kind);
+        $this->assertSame(ContactKind::Client, Contact::where('external_id', '777')->sole()->kind, 'A stranger writing in a client chat is a client employee until an admin says otherwise.');
     }
 
     public function test_one_client_has_several_groups_and_one_person_writes_in_groups_of_different_clients(): void
@@ -127,17 +125,77 @@ class TicketsTest extends TestCase
 
         $person = Contact::where('external_id', '777')->sole();
         $this->assertSame(1, Contact::count(), 'The same Telegram user is one contact in every group.');
-        $this->assertSame($korzinka->id, $person->company_id, 'The person stays with the client of the first group they wrote in.');
+        $this->assertSame(ContactKind::Client, $person->kind, 'The person is tied to no single client.');
     }
 
-    public function test_in_a_private_chat_the_client_comes_from_the_person(): void
+    public function test_a_new_group_gets_a_client_named_after_it_and_a_private_chat_gets_none(): void
     {
-        $company = $this->company();
-        Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '777', 'company_id' => $company->id, 'kind' => ContactKind::Client]);
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 1, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('И весы тоже', 2, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Нужен мастер', 3));
 
-        $this->postUpdate($this->bot, $this->telegramUpdate('Нужен мастер'));
+        $client = Company::sole();
+        $this->assertSame('Korzinka support', $client->name);
+        $this->assertTrue($client->auto_created);
+        $this->assertSame($this->bot->workspace_id, $client->workspace_id);
+        $this->assertSame($client->id, Conversation::where('external_chat_id', '-500')->sole()->company_id);
+        $this->assertSame($client->id, ConversationCase::where('topic', 'Касса зависла')->sole()->company_id);
+        $this->assertNull(ConversationCase::where('topic', 'Нужен мастер')->sole()->company_id, 'A private chat has no client until an admin links one.');
 
-        $this->assertSame($company->id, ConversationCase::sole()->company_id);
+        // A second group with the same name joins the same client instead of making a twin.
+        $this->postUpdate($this->bot, $this->telegramUpdate('Сканер', 4, ['chat' => ['id' => -501, 'type' => 'group', 'title' => 'korzinka SUPPORT'], 'from' => ['id' => 900]]));
+        $this->assertSame(1, Company::count());
+    }
+
+    public function test_our_operators_group_never_becomes_a_client_and_an_unused_automatic_client_is_dropped(): void
+    {
+        $this->bot->update(['handoff_chat_id' => '-900']);
+        $this->postUpdate($this->bot, $this->telegramUpdate('Кто возьмёт Korzinka?', 1, ['chat' => ['id' => -900, 'type' => 'group', 'title' => 'RSG operators']]));
+
+        $this->assertSame(0, Company::count());
+        $this->assertSame(ChatPurpose::Operators, Conversation::sole()->purpose);
+        $this->assertSame(0, ConversationCase::count());
+
+        // A management group the system could not know about: the admin marks it, and the client made for it goes away.
+        $this->postUpdate($this->bot, $this->telegramUpdate('Где отчёт?', 2, ['chat' => ['id' => -901, 'type' => 'group', 'title' => 'RSG rahbariyat']]));
+        $chat = Conversation::where('external_chat_id', '-901')->sole();
+        $this->assertSame('RSG rahbariyat', Company::sole()->name);
+        app(TicketTracker::class)->close(ConversationCase::sole());
+        ConversationCase::query()->delete();
+
+        $this->actingAs($this->member('admin'));
+        Livewire::test(ChatIndex::class)->call('edit', $chat->id)->set('editPurpose', 'management')->call('save')->assertHasNoErrors();
+
+        $this->assertSame(0, Company::count());
+        $this->assertSame(ChatPurpose::Management, $chat->fresh()->purpose);
+    }
+
+    public function test_everyone_in_the_workspace_reads_a_conversation_with_sender_ids_and_ticket_links(): void
+    {
+        Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff, 'first_name' => 'Jasur']);
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 1, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Перезагрузите её', 2, self::GROUP + ['from' => ['id' => 42]]));
+        $chat = Conversation::sole();
+        $ticket = ConversationCase::sole();
+        $foreign = Conversation::factory()->group()->create(['title' => 'Foreign group']);
+
+        foreach (['operator', 'ceo', 'admin'] as $role) {
+            $this->actingAs($this->member($role));
+
+            $this->get('/panel/chats')->assertOk()->assertSee('Korzinka support')->assertDontSee('Foreign group');
+            $this->get('/panel/chats/'.$chat->id)
+                ->assertOk()
+                ->assertSee('chat_id -500')
+                ->assertSee('from_id 777')
+                ->assertSee('from_id 42')
+                ->assertSee('Касса зависла')
+                ->assertSee('Перезагрузите её')
+                ->assertSee('/panel/tickets/'.$ticket->uuid);
+            $this->get('/panel/chats/'.$foreign->id)->assertNotFound();
+        }
+
+        $this->actingAs($this->member('operator'));
+        Livewire::test(ChatIndex::class)->call('setVoice', $chat->id, '1')->assertForbidden();
     }
 
     public function test_no_ticket_opens_in_our_own_groups_or_in_test_chats(): void
@@ -246,26 +304,86 @@ class TicketsTest extends TestCase
     {
         $this->actingAs($this->member('admin'));
 
-        Livewire::test(CreateCompany::class)
-            ->fillForm(['name' => ' Korzinka ', 'phone' => '+998 71 000 00 00'])
-            ->call('create')
-            ->assertHasNoFormErrors();
+        Livewire::test(ClientForm::class)
+            ->set('name', '   ')
+            ->call('save')
+            ->assertHasErrors('name')
+            ->assertSee('This field is required.')
+            ->set('name', ' Korzinka ')
+            ->set('phone', '+998 71 000 00 00')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect('/panel/clients');
 
         $company = Company::sole();
         $this->assertSame('Korzinka', $company->name);
+        $this->assertSame('+998 71 000 00 00', $company->phone);
         $this->assertSame($this->bot->workspace_id, $company->workspace_id);
 
-        Livewire::test(EditCompany::class, ['record' => $company->getRouteKey()])
-            ->set('data.locations', [['name' => 'Chilonzor', 'address' => 'Bunyodkor 1']])
+        Livewire::test(ClientForm::class, ['company' => $company->uuid])
+            ->call('addLocation')
             ->call('save')
-            ->assertHasNoFormErrors();
+            ->assertHasErrors('locations.0.name')
+            ->set('locations.0.name', ' Chilonzor ')
+            ->set('locations.0.address', 'Bunyodkor 1')
+            ->call('save')
+            ->assertHasNoErrors();
 
-        $this->assertSame('Chilonzor', $company->locations()->sole()->name);
-        $this->assertSame($company->workspace_id, $company->locations()->sole()->workspace_id);
+        $location = $company->locations()->sole();
+        $this->assertSame('Chilonzor', $location->name);
+        $this->assertSame('Bunyodkor 1', $location->address);
+        $this->assertSame($company->workspace_id, $location->workspace_id);
 
-        $this->actingAs($this->member('operator'));
-        $this->get('/admin/clients/create')->assertForbidden();
-        $this->get('/admin/clients')->assertOk()->assertSee('Korzinka');
+        $this->get('/panel/clients')->assertOk()->assertSee('Korzinka')->assertSee('Add a client');
+        $this->get('/panel/clients/'.$company->uuid.'/edit')->assertOk()->assertSee('Chilonzor');
+        $this->get('/admin/clients')->assertRedirect('/panel/clients');
+        $this->get('/admin/clients/'.$company->uuid.'/edit')->assertRedirect('/panel/clients/'.$company->uuid.'/edit');
+        $this->get('/admin/contacts')->assertRedirect('/panel/contacts');
+
+        foreach (['operator', 'ceo'] as $role) {
+            $this->actingAs($this->member($role));
+            $this->get('/panel/clients/create')->assertForbidden();
+            $this->get('/panel/clients/'.$company->uuid.'/edit')->assertForbidden();
+            $this->get('/panel/clients')->assertOk()->assertSee('Korzinka')->assertDontSee('Add a client');
+            Livewire::test(ClientIndex::class)->set('search', 'Makro')->assertDontSee('Korzinka')->assertSee('No clients match.');
+        }
+    }
+
+    public function test_a_client_keeps_its_own_locations_and_shows_its_chats(): void
+    {
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса не печатает чек', 1, self::GROUP));
+        $company = $this->company();
+        Conversation::sole()->update(['company_id' => $company->id]);
+        $kept = $company->locations()->create(['workspace_id' => $company->workspace_id, 'name' => 'Chilonzor']);
+        $removed = $company->locations()->create(['workspace_id' => $company->workspace_id, 'name' => 'Yunusobod']);
+        $other = $this->company()->locations()->create(['workspace_id' => $company->workspace_id, 'name' => 'Sergeli']);
+        $foreign = Company::create(['workspace_id' => Bot::factory()->create()->workspace_id, 'name' => 'Foreign']);
+        $this->actingAs($this->member('admin'));
+
+        $this->get('/panel/clients/'.$company->uuid.'/edit')->assertOk()->assertSee('Korzinka support')->assertSee('chat_id -500');
+        $this->get('/panel/clients/'.$foreign->uuid.'/edit')->assertNotFound();
+        $this->get('/panel/clients')->assertDontSee('Foreign');
+
+        Livewire::test(ClientForm::class, ['company' => $company->uuid])
+            ->assertSet('locations.1.name', 'Yunusobod')
+            ->call('removeLocation', 1)
+            ->set('locations.0.name', 'Chilonzor 2')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Chilonzor 2', $kept->fresh()->name);
+        $this->assertNull($removed->fresh(), 'A location taken off the form is deleted on save.');
+
+        Livewire::test(ClientForm::class, ['company' => $company->uuid])
+            ->set('locations.0.id', $other->id)
+            ->set('locations.0.name', 'Stolen')
+            ->call('save')
+            ->assertForbidden();
+
+        $this->assertSame('Sergeli', $other->fresh()->name, 'A location of another client cannot be changed through this form.');
+
+        Livewire::test(ClientForm::class)->set('workspace', (string) $foreign->workspace_id)->set('name', 'Intruder')->call('save')->assertForbidden();
+        $this->assertSame(0, Company::where('name', 'Intruder')->count(), 'A workspace the person does not manage is refused.');
     }
 
     public function test_a_chat_is_linked_to_a_client_and_its_open_ticket_follows(): void
@@ -336,25 +454,45 @@ class TicketsTest extends TestCase
         Livewire::test(ChatIndex::class)->set('newTag', 'X')->call('addTag')->assertForbidden();
     }
 
-    public function test_a_person_is_marked_as_our_employee_or_linked_to_a_client(): void
+    public function test_an_admin_marks_a_person_as_our_employee_and_others_only_look(): void
     {
-        $company = $this->company();
-        $contact = Contact::factory()->create(['bot_id' => $this->bot->id]);
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса не печатает чек', 1, self::GROUP));
+        $contact = Contact::where('external_id', '777')->sole();
+        $foreign = Contact::factory()->create(['first_name' => 'Stranger']);
         $this->actingAs($this->member('admin'));
 
-        Livewire::test(ListContacts::class)
-            ->callTableAction('role', $contact, ['kind' => 'client', 'company_id' => $company->id])
-            ->assertHasNoTableActionErrors();
+        $this->get('/panel/contacts')
+            ->assertOk()
+            ->assertSee('from_id 777')
+            ->assertSee('Korzinka support')
+            ->assertSee('Set who this is')
+            ->assertDontSee('Stranger');
 
-        $this->assertSame($company->id, $contact->fresh()->company_id);
-
-        Livewire::test(ListContacts::class)->callTableAction('role', $contact, ['kind' => 'staff', 'company_id' => $company->id]);
+        Livewire::test(ContactIndex::class)
+            ->call('edit', $contact->id)
+            ->assertSet('editKind', 'client')
+            ->set('editKind', 'staff')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Saved');
 
         $this->assertSame(ContactKind::Staff, $contact->fresh()->kind);
-        $this->assertNull($contact->fresh()->company_id, 'Our employee belongs to no client.');
 
-        $this->actingAs($this->member('operator'));
-        Livewire::test(ListContacts::class)->assertTableActionHidden('role', $contact);
+        Livewire::test(ContactIndex::class)->set('kind', 'client')->assertDontSee('from_id 777');
+        Livewire::test(ContactIndex::class)->set('kind', 'staff')->assertSee('from_id 777');
+        Livewire::test(ContactIndex::class)->set('search', 'nobody-by-this-name')->assertSee('No contacts match.');
+
+        Livewire::test(ContactIndex::class)->call('edit', $contact->id)->set('editKind', 'boss')->call('save')->assertStatus(422);
+        Livewire::test(ContactIndex::class)->call('edit', $foreign->id)->assertNotFound();
+
+        foreach (['operator', 'ceo'] as $role) {
+            $this->actingAs($this->member($role));
+            $this->get('/panel/contacts')->assertOk()->assertSee('from_id 777')->assertDontSee('Set who this is');
+            Livewire::test(ContactIndex::class)->call('edit', $contact->id)->assertForbidden();
+            Livewire::test(ContactIndex::class)->set('editing', $contact->id)->set('editKind', 'client')->call('save')->assertForbidden();
+        }
+
+        $this->assertSame(ContactKind::Staff, $contact->fresh()->kind, 'Only an admin changes who a person is.');
     }
 
     private function company(): Company

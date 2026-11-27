@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\MessageStatus;
-use App\Filament\Resources\Bots\Pages\EditBot;
+use App\Livewire\Panel\Bots\Settings as BotSettings;
 use App\Livewire\Panel\Chats\Index as ChatIndex;
 use App\Models\Bot;
 use App\Models\Conversation;
@@ -183,20 +183,23 @@ class VoiceMessagesTest extends TestCase
     {
         $this->actingAs($this->teacher());
 
-        Livewire::test(EditBot::class, ['record' => $this->bot->getRouteKey()])
-            ->assertFormSet(['listen_voice' => '1'])
-            ->fillForm(['listen_voice' => '0'])
+        Livewire::test(BotSettings::class, ['bot' => $this->bot->uuid])
+            ->assertSet('listenVoice', '1')
+            ->set('listenVoice', '0')
             ->call('save')
-            ->assertHasNoFormErrors();
+            ->assertHasNoErrors();
 
         $this->assertFalse($this->bot->fresh()->listen_voice);
 
-        Livewire::test(EditBot::class, ['record' => $this->bot->getRouteKey()])
-            ->fillForm(['listen_voice' => null])
+        Livewire::test(BotSettings::class, ['bot' => $this->bot->uuid])
+            ->assertSet('listenVoice', '0')
+            ->set('listenVoice', '')
             ->call('save')
-            ->assertHasNoFormErrors();
+            ->assertHasNoErrors();
 
         $this->assertNull($this->bot->fresh()->listen_voice);
+
+        Livewire::test(BotSettings::class, ['bot' => $this->bot->uuid])->assertSet('listenVoice', '');
     }
 
     public function test_an_admin_sets_listening_for_one_chat_and_sees_only_real_chats_of_their_workspace(): void

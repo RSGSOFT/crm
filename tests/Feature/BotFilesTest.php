@@ -6,7 +6,7 @@ namespace Tests\Feature;
 
 use App\Enums\ContactKind;
 use App\Enums\MessageStatus;
-use App\Filament\Resources\Files\Pages\ListFiles;
+use App\Livewire\Panel\Files\Index as FileIndex;
 use App\Models\Bot;
 use App\Models\Contact;
 use App\Models\ConversationCase;
@@ -85,23 +85,51 @@ class BotFilesTest extends TestCase
         $file = File::create(['workspace_id' => $this->bot->workspace_id, 'bot_id' => $this->bot->id, 'name' => 'Прайс', 'telegram_file_id' => 'DOC-1']);
         $foreign = File::create(['workspace_id' => Bot::factory()->create()->workspace_id, 'name' => 'Чужой', 'telegram_file_id' => 'DOC-9']);
 
+        $this->actingAs($this->member('operator'));
+        $this->get('/panel/files')->assertForbidden();
+        Livewire::test(FileIndex::class)->assertForbidden();
+
         $this->actingAs($this->member('ceo'));
-        Livewire::test(ListFiles::class)
-            ->assertCanSeeTableRecords([$file])
-            ->assertCanNotSeeTableRecords([$foreign])
-            ->assertTableActionHidden('rename', $file)
-            ->assertTableActionHidden('remove', $file);
+        $this->get('/panel/files')
+            ->assertOk()
+            ->assertSee('Прайс')
+            ->assertSee('/file')
+            ->assertDontSee('Чужой')
+            ->assertDontSee('DOC-1')
+            ->assertDontSee('wire:click="edit(', false)
+            ->assertDontSee('wire:click="remove(', false);
+        Livewire::test(FileIndex::class)->call('edit', $file->id)->assertForbidden();
+        Livewire::test(FileIndex::class)->set('editing', $file->id)->set('editName', 'Взлом')->call('save')->assertForbidden();
+        Livewire::test(FileIndex::class)->call('remove', $file->id)->assertForbidden();
+
+        $this->assertSame('Прайс', $file->fresh()->name);
 
         $this->actingAs($this->member('admin'));
-        Livewire::test(ListFiles::class)
-            ->callTableAction('rename', $file, ['name' => 'Прайс-лист', 'description' => 'Цены'])
-            ->assertHasNoTableActionErrors();
+        Livewire::test(FileIndex::class)
+            ->call('edit', $file->id)
+            ->assertSet('editName', 'Прайс')
+            ->set('editName', ' Прайс-лист ')
+            ->set('editDescription', 'Цены')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSet('editing', null)
+            ->assertSee('Прайс-лист');
 
-        $this->assertSame('Прайс-лист', $file->fresh()->name);
+        $this->assertSame(['Прайс-лист', 'Цены'], [$file->fresh()->name, $file->fresh()->description]);
 
-        Livewire::test(ListFiles::class)->callTableAction('remove', $file);
+        Livewire::test(FileIndex::class)->call('edit', $file->id)->set('editName', '')->call('save')->assertHasErrors(['editName']);
+        Livewire::test(FileIndex::class)->call('edit', $file->id)->set('editDescription', '')->call('save')->assertHasNoErrors();
+        $this->assertNull($file->fresh()->description, 'An empty description is stored as none.');
+
+        // A file of another workspace does not exist for this person.
+        Livewire::test(FileIndex::class)->call('edit', $foreign->id)->assertNotFound();
+        Livewire::test(FileIndex::class)->call('remove', $foreign->id)->assertNotFound();
+        Livewire::test(FileIndex::class)->set('search', 'нет такого')->assertSee('Mos fayl topilmadi.');
+
+        Livewire::test(FileIndex::class)->call('remove', $file->id)->assertDontSee('Прайс-лист');
 
         $this->assertNull($file->fresh());
+        $this->assertNotNull($foreign->fresh());
     }
 
     private function member(string $role): User

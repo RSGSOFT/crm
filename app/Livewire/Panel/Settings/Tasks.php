@@ -6,8 +6,8 @@ namespace App\Livewire\Panel\Settings;
 
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
-use App\Filament\Support\WorkspaceScope;
 use App\Models\Message;
+use App\Panel\WorkspaceScope;
 use App\Support\Platform\TaskMonitor;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;

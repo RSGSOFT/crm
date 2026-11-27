@@ -24,7 +24,7 @@ class DevAutoLoginTest extends TestCase
     {
         $this->app['env'] = 'local';
 
-        $this->get('/admin')->assertOk();
+        $this->get('/panel')->assertOk();
         $this->assertAuthenticated();
     }
 
@@ -33,7 +33,7 @@ class DevAutoLoginTest extends TestCase
         foreach (['production', 'staging', 'testing'] as $environment) {
             $this->app['env'] = $environment;
 
-            $this->get('/admin')->assertRedirect('/admin/login');
+            $this->get('/panel')->assertRedirect('/panel/login');
             $this->assertGuest();
         }
     }
@@ -43,7 +43,7 @@ class DevAutoLoginTest extends TestCase
         $this->app['env'] = 'local';
         config(['bots.admin.auto_login' => null]);
 
-        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->get('/panel')->assertRedirect('/panel/login');
         $this->assertGuest();
     }
 }

@@ -6,11 +6,11 @@ namespace App\Crm;
 
 use App\Enums\CaseStatus;
 use App\Enums\ContactKind;
-use App\Filament\Support\WorkspaceScope;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationCase;
+use App\Panel\WorkspaceScope;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -62,6 +62,18 @@ final class TicketPresenter
 
         return $conversation->title
             ?: ($conversation->contact?->displayName() ?? __('Chat :id', ['id' => $conversation->external_chat_id]));
+    }
+
+    /**
+     * The badge colour of a ticket status, one of the colours of x-ui.badge.
+     */
+    public static function statusColor(CaseStatus $status): string
+    {
+        return match ($status) {
+            CaseStatus::Open => 'warning',
+            CaseStatus::Resolved => 'success',
+            CaseStatus::Abandoned => 'danger',
+        };
     }
 
     /**

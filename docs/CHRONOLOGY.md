@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: b321692 -->
+<!-- last-recorded-commit: 18089ab -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -456,3 +456,36 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Not yet moved to the new panel: tickets, clients, contacts, bots (settings, teach, test chat), knowledge, test questions, checks, chats, files.
 - Composer reports 6 security advisories in 4 Symfony packages (routing, http-kernel, mailer, html-sanitizer); not updated, the owner was asked.
 - Staged work is waiting for the owner's "commit".
+
+### Later the same day: commits `590b10c`, `01516b2`, `18089ab`; one design code; Filament removed (uncommitted)
+
+#### Done
+- Committed and pushed, now the head of origin/main (marker moved to `18089ab`):
+  - `590b10c`: start of the Livewire + Tailwind panel, bot and admin from `.env`, webhook settings, a simple public home page (the work listed as "staged" in the entry above).
+  - `01516b2`: tickets moved to the new panel, with `chat_id` / `from_id` on the ticket page and a whole-chat switch; Settings -> Background tasks monitoring (cron, each scheduled task through `TaskMonitor`, queue, failed jobs).
+  - `18089ab`: chats screen moved to the new panel with a voice-to-text choice on every chat; tags on chats; uuid in the addresses of clients and tickets.
+- Uncommitted (117 changed files in the working tree):
+  - One design code made by a designer agent: tokens in `resources/css/app.css`, about 30 Blade components in `resources/views/components/ui/`, `docs/DESIGN.md`, `tests/Feature/DesignCodeTest.php`; every hand-built screen rebuilt on them.
+  - Clients and Contacts moved from Filament to `/panel` in that design.
+  - Column `contacts.company_id` removed: a ticket's client comes only from its chat (a private-chat ticket has no client until an admin links one).
+  - Clients created automatically: the first message in a Telegram group creates a client named after the group (`App\Crm\Clients::forGroup()`, `companies.auto_created`); a same-named group joins the existing client; the bot's operators' group never becomes a client; an unused automatic client is deleted when its chat is re-linked. New client fields `legal_name`, `inn`, `description`.
+  - Conversations menu ("Suhbatlar") back in the Servis group for all roles, with a page for one conversation: every message, sender ids, links to tickets.
+  - The last five Filament screens moved to `/panel` by a second agent: bots (list, settings, teach, test chat), knowledge, test questions, checks, files.
+  - Filament removed completely: `app/Filament`, its provider, views, theme and public assets deleted; `filament/filament` removed from `composer.json`; `blade-ui-kit/blade-heroicons` required directly; `WorkspaceScope` moved to `App\Panel`; `/admin/*` redirects to `/panel/*`; language switch is now `POST /panel/locale/{locale}`.
+  - Full suite: 230 tests, all passing on SQLite (re-run after each agent). All 15 panel pages return 200 on the local server; a search of app, config, routes, resources, tests, bootstrap and composer.json finds no mention of Filament.
+
+#### Decisions
+- Owner on tags: "admin can add tags for that groups as one chat can have several" (chats may be with clients, suppliers of the purchase team, or distributors, with order and technical support conversations).
+- Owner on uuid: tickets will get a public link for the customer; the public page is not built.
+- Owner on design: "panel/tickets and /admin/clients has different design let UI/UX designer agent make one design code", then "all in new panel design".
+- Owner on contacts and clients: "for contacts no need to assign client in form as one contact can be in several clients' groups and directly write to bot. if conversation in telegram group create client according group name; other, admin will fill with inn, company name etc, some description; later add list of items or plan for sell agent. and bring back conversation menu; ticket menu - according conversation there would be created ticket by bot, it is later but still need it." Then "ok go on".
+- This cancels the earlier owner rule "one Telegram user, one company". The list of items / sell plan per client and tickets created by the bot from a conversation are later work.
+
+#### Stages and docs
+- Behaviour changes made by the agents, for the owner to confirm: on the Teach page "Make live" and "Undo release" are fields with a browser confirm instead of modal windows, and the on-screen draft is saved before the publish gate is evaluated; lists lost click-to-sort; one blue primary button per screen; grey text slightly darker; destructive actions use the browser's confirm box; the check page refreshes as a whole every 5 seconds while a run is going.
+- The "Filament 5 from stage 3" line in the brief is now fully replaced by the own panel (see the decision of the earlier entry).
+
+#### Open items / next steps
+- Not verified: nobody has seen any screen in a browser; nothing run on MySQL/MariaDB or with a real Telegram bot; the Uzbek and Russian wordings were written by the AI and not reviewed by a native speaker. `composer audit` still reports advisories in Symfony packages (not updated; owner asked earlier).
+- Waiting on the owner: commit of this work; what the public ticket link should show; reports split by tag; question 8 (product name, agent names, management group, report time).
+- Next planned after the panel: E1 learning mode (bot records and does not answer; private messages relayed through a teaching group).
