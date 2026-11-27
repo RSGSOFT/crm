@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Crm;
+
+use App\Enums\CaseStatus;
+use App\Enums\ContactKind;
+use App\Filament\Support\WorkspaceScope;
+use App\Models\Company;
+use App\Models\Contact;
+use App\Models\Conversation;
+use App\Models\ConversationCase;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Words and option lists the ticket screens show.
+ */
+final class TicketPresenter
+{
+    /**
+     * Time between two moments in words: "12 min", "3 h 5 min".
+     */
+    public static function span(?CarbonInterface $from, ?CarbonInterface $to): ?string
+    {
+        if ($from === null || $to === null) {
+            return null;
+        }
+
+        $minutes = max(0, (int) round($from->diffInSeconds($to) / 60));
+
+        return $minutes < 60
+            ? __(':minutes min', ['minutes' => $minutes])
+            : __(':hours h :minutes min', ['hours' => intdiv($minutes, 60), 'minutes' => $minutes % 60]);
+    }
+
+    public static function closedHow(ConversationCase $ticket): string
+    {
+        return match ($ticket->closed_reason) {
+            SolvedQuestion::CLOSED_BY_CLIENT => __('By the client: they pressed "Yes, solved"'),
+            TicketTracker::CLOSED_BY_SILENCE => __('By itself, after a long silence'),
+            default => $ticket->closedBy === null ? __('By hand') : __('By hand: :name', ['name' => $ticket->closedBy->name]),
+        };
+    }
+
+    public static function verdict(ConversationCase $ticket): string
+    {
+        return match (true) {
+            $ticket->client_verdict === SolvedQuestion::SOLVED => __('Solved'),
+            $ticket->client_verdict === SolvedQuestion::NOT_SOLVED => __('Not solved'),
+            $ticket->solved_asked_at === null => __('not asked yet'),
+            default => __('asked, no answer'),
+        };
+    }
+
+    public static function chatName(?Conversation $conversation): string
+    {
+        if ($conversation === null) {
+            return '—';
+        }
+
+        return $conversation->title
+            ?: ($conversation->contact?->displayName() ?? __('Chat :id', ['id' => $conversation->external_chat_id]));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function statusOptions(): array
+    {
+        $options = [];
+
+        foreach (CaseStatus::cases() as $status) {
+            $options[$status->value] = $status->label();
+        }
+
+        return $options;
+    }
+
+    /**
+     * Our employees the logged-in person may see: contact id => name.
+     *
+     * @return array<int, string>
+     */
+    public static function staffOptions(?int $workspaceId = null): array
+    {
+        return WorkspaceScope::apply(Contact::query())
+            ->where('kind', ContactKind::Staff)
+            ->when($workspaceId !== null, fn (Builder $query) => $query->where('workspace_id', $workspaceId))
+            ->orderBy('first_name')
+            ->get()
+            ->mapWithKeys(fn (Contact $contact): array => [$contact->id => $contact->displayName()])
+            ->all();
+    }
+
+    /**
+     * Clients the logged-in person may see: company id => name.
+     *
+     * @return array<int, string>
+     */
+    public static function companyOptions(): array
+    {
+        return WorkspaceScope::apply(Company::query())->orderBy('name')->pluck('name', 'id')->all();
+    }
+}

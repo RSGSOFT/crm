@@ -26,7 +26,7 @@ final class Menu
         $groups = [[
             'label' => __('Service'),
             'items' => [
-                self::old(__('Tickets'), 'tickets', 'inbox-stack', self::openTickets()),
+                self::item(__('Tickets'), 'panel.tickets.index', 'inbox-stack', self::openTickets()),
                 self::old(__('Clients'), 'clients', 'building-storefront'),
                 self::old(__('Contacts'), 'contacts', 'users'),
             ],
@@ -51,6 +51,7 @@ final class Menu
                 'label' => __('Settings'),
                 'items' => [
                     self::item(__('Telegram webhook'), 'panel.settings.webhook', 'signal'),
+                    self::item(__('Background tasks'), 'panel.settings.tasks', 'clock'),
                 ],
             ];
         }
@@ -63,7 +64,7 @@ final class Menu
      */
     private static function item(string $label, string $route, string $icon, ?string $badge = null): array
     {
-        return ['label' => $label, 'url' => route($route), 'icon' => $icon, 'active' => request()->routeIs($route), 'badge' => $badge];
+        return ['label' => $label, 'url' => route($route), 'icon' => $icon, 'active' => request()->routeIs($route) || request()->routeIs(preg_replace('/\.index$/', '.*', $route)), 'badge' => $badge];
     }
 
     /**

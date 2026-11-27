@@ -14,7 +14,8 @@ use App\Filament\Resources\Companies\Pages\CreateCompany;
 use App\Filament\Resources\Companies\Pages\EditCompany;
 use App\Filament\Resources\Contacts\Pages\ListContacts;
 use App\Filament\Resources\Conversations\Pages\ListConversations;
-use App\Filament\Resources\Tickets\Pages\ListTickets;
+use App\Livewire\Panel\Tickets\Index as TicketIndex;
+use App\Livewire\Panel\Tickets\Show as TicketShow;
 use App\Models\Bot;
 use App\Models\Company;
 use App\Models\Contact;
@@ -167,12 +168,15 @@ class TicketsTest extends TestCase
         $operator = $this->member('operator');
         $this->actingAs($operator);
 
-        Livewire::test(ListTickets::class)
-            ->assertCanSeeTableRecords([$ticket])
-            ->assertCanNotSeeTableRecords([$foreign])
-            ->callTableAction('assign', $ticket, ['assigned_contact_id' => $staff->id])
-            ->assertHasNoTableActionErrors()
-            ->callTableAction('close', $ticket);
+        $this->get('/panel/tickets')->assertOk()->assertSee('Касса не печатает чек')->assertDontSee('Foreign ticket');
+        Livewire::test(TicketIndex::class)->set('status', 'resolved')->assertDontSee('Касса не печатает чек');
+        Livewire::test(TicketIndex::class)->set('search', 'сканер')->assertDontSee('Касса не печатает чек');
+
+        Livewire::test(TicketShow::class, ['ticket' => $ticket->id])
+            ->set('assignee', (string) $staff->id)
+            ->call('assign')
+            ->assertHasNoErrors()
+            ->call('close');
 
         $ticket->refresh();
         $this->assertSame($staff->id, $ticket->assigned_contact_id);
@@ -180,8 +184,38 @@ class TicketsTest extends TestCase
         $this->assertSame(TicketTracker::CLOSED_BY_HAND, $ticket->closed_reason);
         $this->assertSame($operator->id, $ticket->closed_by_user_id);
 
-        $this->get('/admin/tickets/'.$ticket->id)->assertOk()->assertSee('Касса не печатает чек');
-        $this->get('/admin/tickets/'.$foreign->id)->assertNotFound();
+        $this->get('/panel/tickets/'.$foreign->id)->assertNotFound();
+        $this->get('/admin/tickets/'.$ticket->id)->assertRedirect('/panel/tickets/'.$ticket->id);
+    }
+
+    public function test_the_ticket_page_shows_the_chat_id_the_sender_ids_and_the_whole_chat(): void
+    {
+        Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff, 'first_name' => 'Jasur']);
+        $this->postUpdate($this->bot, $this->telegramUpdate('Старый вопрос', 1, self::GROUP));
+        app(TicketTracker::class)->close(ConversationCase::sole());
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса не печатает чек', 2, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Сейчас посмотрю', 3, self::GROUP + ['from' => ['id' => 42]]));
+        $ticket = ConversationCase::orderByDesc('id')->firstOrFail();
+        $this->actingAs($this->member('ceo'));
+
+        $this->get('/panel/tickets/'.$ticket->id)
+            ->assertOk()
+            ->assertSee('chat_id -500')
+            ->assertSee('from_id 777')
+            ->assertSee('from_id 42')
+            ->assertSee('Korzinka support')
+            ->assertSee('Касса не печатает чек')
+            ->assertSee('Сейчас посмотрю')
+            ->assertDontSee('Старый вопрос')
+            ->assertDontSee('Close the ticket');
+
+        Livewire::test(TicketShow::class, ['ticket' => $ticket->id])
+            ->set('wholeChat', true)
+            ->assertSee('Старый вопрос')
+            ->call('close')
+            ->assertForbidden();
+
+        $this->assertSame(CaseStatus::Open, $ticket->fresh()->status, 'The CEO only looks.');
     }
 
     public function test_a_client_is_created_with_locations_and_only_by_those_who_manage_the_workspace(): void

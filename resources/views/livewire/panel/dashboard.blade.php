@@ -11,11 +11,11 @@
     <section class="rounded-xl border border-line bg-white">
         <header class="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 class="font-semibold">{{ __('Open tickets') }}</h2>
-            <a href="{{ url('/admin/tickets') }}" class="text-sm font-medium text-accent hover:underline">{{ __('All tickets') }}</a>
+            <a href="{{ route('panel.tickets.index') }}" class="text-sm font-medium text-accent hover:underline">{{ __('All tickets') }}</a>
         </header>
 
         @forelse ($tickets as $ticket)
-            <a href="{{ url('/admin/tickets/'.$ticket->id) }}" class="flex items-center gap-4 border-b border-line px-5 py-3 text-sm last:border-b-0 hover:bg-ground">
+            <a href="{{ route('panel.tickets.show', ['ticket' => $ticket->id]) }}" class="flex items-center gap-4 border-b border-line px-5 py-3 text-sm last:border-b-0 hover:bg-ground">
                 <span class="w-12 shrink-0 tabular-nums text-muted">#{{ $ticket->id }}</span>
                 <span class="min-w-0 flex-1 truncate">{{ $ticket->topic ?? '—' }}</span>
                 <span class="hidden w-48 shrink-0 truncate text-muted md:block">{{ $ticket->company?->name ?? __('not linked') }}</span>

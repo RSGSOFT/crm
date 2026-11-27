@@ -72,7 +72,7 @@ class AdminPanelTest extends TestCase
     {
         $this->actingAs($this->member(role: 'operator'));
 
-        $this->get('/admin/tickets')->assertOk();
+        $this->get('/panel/tickets')->assertOk();
         $this->get('/admin/clients')->assertOk();
 
         foreach (['bots', 'knowledge-documents', 'test-questions', 'checks', 'chats', 'bots/'.$this->bot->uuid.'/teach'] as $path) {
@@ -84,7 +84,7 @@ class AdminPanelTest extends TestCase
     {
         $this->actingAs($this->member(role: 'ceo'));
 
-        $this->get('/admin/tickets')->assertOk();
+        $this->get('/panel/tickets')->assertOk();
         $this->get('/admin/clients/create')->assertForbidden();
 
         $this->get('/admin/bots')->assertOk()->assertSee('Tea support');
