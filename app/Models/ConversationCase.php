@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\CaseStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * One issue inside a chat, with a start and an end.
+ */
+class ConversationCase extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => CaseStatus::class,
+            'started_at' => 'datetime',
+            'ended_at' => 'datetime',
+            'first_reply_at' => 'datetime',
+            'first_staff_reply_at' => 'datetime',
+            'solved_asked_at' => 'datetime',
+            'last_message_at' => 'datetime',
+        ];
+    }
+
+    public function bot(): BelongsTo
+    {
+        return $this->belongsTo(Bot::class);
+    }
+
+    public function conversation(): BelongsTo
+    {
+        return $this->belongsTo(Conversation::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(CompanyLocation::class, 'company_location_id');
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'assigned_contact_id');
+    }
+
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by_user_id');
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->status === CaseStatus::Open;
+    }
+
+    public function openedBy(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'opened_by_contact_id');
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class, 'case_id');
+    }
+}

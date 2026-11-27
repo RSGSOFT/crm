@@ -1,0 +1,264 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\MessageStatus;
+use App\Filament\Resources\Bots\Pages\EditBot;
+use App\Filament\Resources\Conversations\Pages\ListConversations;
+use App\Models\Bot;
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use Tests\Support\FakesBotProviders;
+use Tests\TestCase;
+
+class VoiceMessagesTest extends TestCase
+{
+    use FakesBotProviders;
+    use RefreshDatabase;
+
+    private Bot $bot;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['bots.voice.neuronai.api_key' => 'nai_test', 'bots.voice.listen' => false]);
+        $this->bot = Bot::factory()->withPublishedPrompt()->create(['listen_voice' => true, 'username' => 'test_bot']);
+    }
+
+    public function test_a_voice_message_is_heard_and_answered_as_text(): void
+    {
+        $this->fakeSpeech('Принтер печатает пустой чек');
+        $this->fakeProviders([$this->claudeText('Проверьте, той ли стороной вставлена лента.')]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate())->assertNoContent();
+
+        $message = Message::where('role', 'user')->sole();
+        $this->assertSame(MessageStatus::Answered, $message->status);
+        $this->assertSame('[voice message]: Принтер печатает пустой чек', $message->displayText());
+        $this->assertSame('ru', $message->voiceBlocks()[0]['transcript_language']);
+        $this->assertSame('[voice message]: Принтер печатает пустой чек', $this->claudeRequests()[0]['messages'][0]['content']);
+        $this->assertSame(['Проверьте, той ли стороной вставлена лента.'], $this->telegramTexts());
+
+        Http::assertSent(function (Request $request): bool {
+            return str_contains($request->url(), 'my.neuronai.uz/api/v1/stt/transcribe')
+                && $request->hasHeader('Authorization', 'Bearer nai_test')
+                && $request->hasHeader('Idempotency-Key', 'voice-uv1')
+                && $request->isMultipart();
+        });
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/getFile') && $request['file_id'] === 'VOICE-1');
+    }
+
+    public function test_a_recording_is_sent_for_transcription_only_once(): void
+    {
+        $this->fakeSpeech('Здравствуйте');
+        $this->fakeProviders([$this->claudeText('Здравствуйте!'), $this->claudeText('Да.')]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate(1));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Вы тут?', 2));
+
+        $this->assertSame(1, $this->speechCalls());
+        $this->assertSame('[voice message]: Здравствуйте', $this->claudeRequests()[1]['messages'][0]['content']);
+    }
+
+    public function test_nothing_is_sent_when_listening_is_off_and_the_model_still_answers(): void
+    {
+        $this->bot->update(['listen_voice' => false]);
+        $this->fakeSpeech('Не должно быть вызвано');
+        $this->fakeProviders([$this->claudeText('Напишите, пожалуйста, текстом.')]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate());
+
+        $this->assertSame(0, $this->speechCalls());
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/getFile'));
+        $this->assertSame('[voice message]', $this->claudeRequests()[0]['messages'][0]['content']);
+        $this->assertSame(['Напишите, пожалуйста, текстом.'], $this->telegramTexts());
+    }
+
+    public function test_a_chat_can_be_set_differently_from_its_bot(): void
+    {
+        $this->bot->update(['listen_voice' => false]);
+        Conversation::factory()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '777', 'listen_voice' => true]);
+        $this->fakeSpeech('Нужен мастер');
+        $this->fakeProviders([$this->claudeText('Передаю.')]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate());
+
+        $this->assertSame(1, $this->speechCalls());
+        $this->assertSame('[voice message]: Нужен мастер', Message::where('role', 'user')->sole()->displayText());
+    }
+
+    public function test_the_platform_default_applies_when_bot_and_chat_say_nothing(): void
+    {
+        $this->bot->update(['listen_voice' => null]);
+        $conversation = Conversation::factory()->create(['bot_id' => $this->bot->id]);
+
+        $this->assertFalse($conversation->listensToVoice());
+
+        config(['bots.voice.listen' => true]);
+
+        $this->assertTrue($conversation->fresh()->listensToVoice());
+    }
+
+    public function test_without_a_key_nothing_is_sent(): void
+    {
+        config(['bots.voice.neuronai.api_key' => null]);
+        $this->fakeSpeech('Не должно быть вызвано');
+        $this->fakeProviders([$this->claudeText('Напишите текстом.')]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate());
+
+        $this->assertSame(0, $this->speechCalls());
+        $this->assertSame('[voice message]', $this->claudeRequests()[0]['messages'][0]['content']);
+    }
+
+    public function test_a_failed_transcription_does_not_stop_the_answer_and_is_not_retried(): void
+    {
+        Http::fake(['my.neuronai.uz/*' => Http::response(['error' => ['code' => 'insufficient_balance']], 402)]);
+        $this->fakeProviders([$this->claudeText('Не расслышал, напишите текстом.'), $this->claudeText('Да.')]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate(1));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Вы тут?', 2));
+
+        $voice = Message::where('role', 'user')->orderBy('id')->first();
+        $this->assertSame(MessageStatus::Answered, $voice->status);
+        $this->assertStringContainsString('insufficient_balance', $voice->voiceBlocks()[0]['transcript_error']);
+        $this->assertSame('[voice message]', $this->claudeRequests()[0]['messages'][0]['content']);
+        $this->assertSame(1, $this->speechCalls());
+    }
+
+    public function test_a_recording_that_is_too_long_is_not_sent(): void
+    {
+        config(['bots.voice.max_seconds' => 60]);
+        $this->fakeSpeech('Не должно быть вызвано');
+        $this->fakeProviders([$this->claudeText('Слишком длинное сообщение, напишите текстом.')]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate(1, ['voice' => ['duration' => 300]]));
+
+        $this->assertSame(0, $this->speechCalls());
+        $this->assertSame('too long', Message::where('role', 'user')->sole()->voiceBlocks()[0]['transcript_error']);
+    }
+
+    public function test_group_talk_the_bot_does_not_answer_is_still_heard_as_context(): void
+    {
+        $this->fakeSpeech('Касса на втором этаже не включается');
+        $this->fakeProviders([$this->claudeText('Проверьте питание кассы на втором этаже.')]);
+        $group = ['chat' => ['id' => -500, 'type' => 'group', 'title' => 'Store support']];
+
+        $this->postUpdate($this->bot, $this->voiceUpdate(1, $group));
+
+        $heard = Message::sole();
+        $this->assertSame(MessageStatus::Skipped, $heard->status);
+        $this->assertSame('[voice message]: Касса на втором этаже не включается', $heard->displayText());
+        $this->assertSame([], $this->telegramTexts(), 'The bot was not addressed, so it stays silent.');
+
+        $this->postUpdate($this->bot, $this->telegramUpdate('@test_bot что делать?', 2, $group));
+
+        $this->assertStringContainsString(
+            '[voice message]: Касса на втором этаже не включается',
+            json_encode($this->claudeRequests()[0]['messages'], JSON_UNESCAPED_UNICODE),
+        );
+    }
+
+    public function test_group_talk_is_not_heard_when_listening_is_off_for_that_group(): void
+    {
+        Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'listen_voice' => false]);
+        $this->fakeSpeech('Не должно быть вызвано');
+        $this->fakeProviders();
+
+        $this->postUpdate($this->bot, $this->voiceUpdate(1, ['chat' => ['id' => -500, 'type' => 'group', 'title' => 'Store support']]));
+
+        $this->assertSame(0, $this->speechCalls());
+        $this->assertSame('[voice message]', Message::sole()->displayText());
+    }
+
+    public function test_the_bot_setting_is_saved_from_the_admin_form(): void
+    {
+        $this->actingAs($this->teacher());
+
+        Livewire::test(EditBot::class, ['record' => $this->bot->getRouteKey()])
+            ->assertFormSet(['listen_voice' => '1'])
+            ->fillForm(['listen_voice' => '0'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertFalse($this->bot->fresh()->listen_voice);
+
+        Livewire::test(EditBot::class, ['record' => $this->bot->getRouteKey()])
+            ->fillForm(['listen_voice' => null])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull($this->bot->fresh()->listen_voice);
+    }
+
+    public function test_a_teacher_sets_listening_for_one_chat_and_sees_only_real_chats_of_their_workspace(): void
+    {
+        $chat = Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'title' => 'Store support']);
+        $sandbox = Conversation::factory()->create(['bot_id' => $this->bot->id, 'source' => 'test', 'title' => 'Sandbox chat']);
+        $foreign = Conversation::factory()->group()->create(['title' => 'Foreign group']);
+        $this->actingAs($this->teacher());
+
+        Livewire::test(ListConversations::class)
+            ->assertCanSeeTableRecords([$chat])
+            ->assertCanNotSeeTableRecords([$sandbox, $foreign])
+            ->callTableAction('voice', $chat, ['listen_voice' => '0'])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertFalse($chat->fresh()->listen_voice);
+
+        Livewire::test(ListConversations::class)->callTableAction('voice', $chat, ['listen_voice' => 'bot']);
+
+        $this->assertNull($chat->fresh()->listen_voice);
+    }
+
+    public function test_the_ceo_cannot_change_listening(): void
+    {
+        $chat = Conversation::factory()->group()->create(['bot_id' => $this->bot->id]);
+        $this->actingAs($this->teacher('ceo'));
+
+        Livewire::test(ListConversations::class)->assertTableActionHidden('voice', $chat);
+    }
+
+    private function teacher(string $role = 'admin'): User
+    {
+        $user = User::factory()->create();
+        $user->workspaces()->attach($this->bot->workspace_id, ['role' => $role]);
+
+        return $user;
+    }
+
+    private function fakeSpeech(string $text): void
+    {
+        Http::fake(['my.neuronai.uz/*' => Http::response([
+            'data' => ['text' => $text, 'language' => 'ru', 'duration_seconds' => 4.2, 'segments' => [], 'cost' => 4.2, 'balance' => 900],
+            'request_id' => 'req_1',
+        ])]);
+    }
+
+    private function speechCalls(): int
+    {
+        return Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'my.neuronai.uz'))->count();
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function voiceUpdate(int $updateId = 1001, array $overrides = []): array
+    {
+        $update = $this->telegramUpdate('', $updateId, array_replace_recursive([
+            'voice' => ['file_id' => 'VOICE-1', 'file_unique_id' => 'uv1', 'duration' => 4, 'mime_type' => 'audio/ogg', 'file_size' => 12_000],
+        ], $overrides));
+        unset($update['message']['text']);
+
+        return $update;
+    }
+}

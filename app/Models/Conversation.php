@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\ChatPurpose;
+use App\Enums\ChatType;
+use App\Enums\ConversationSource;
+use App\Enums\ConversationStatus;
+use Database\Factories\ConversationFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Conversation extends Model
+{
+    /** @use HasFactory<ConversationFactory> */
+    use HasFactory;
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => ConversationStatus::class,
+            'chat_type' => ChatType::class,
+            'source' => ConversationSource::class,
+            'last_message_at' => 'datetime',
+            'listen_voice' => 'boolean',
+            'purpose' => ChatPurpose::class,
+        ];
+    }
+
+    /**
+     * Whether voice messages of this chat are turned into text: the chat's own setting, or the bot's.
+     */
+    public function listensToVoice(): bool
+    {
+        return $this->listen_voice ?? ($this->bot?->listensToVoice() ?? false);
+    }
+
+    public function bot(): BelongsTo
+    {
+        return $this->belongsTo(Bot::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(CompanyLocation::class, 'company_location_id');
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class);
+    }
+
+    public function cases(): HasMany
+    {
+        return $this->hasMany(ConversationCase::class);
+    }
+
+    /**
+     * Test and eval conversations must not cause real actions.
+     */
+    public function isSandbox(): bool
+    {
+        return ($this->source ?? ConversationSource::Live)->isSandbox();
+    }
+
+    /**
+     * Tickets are tracked only where clients write, not in our own groups.
+     */
+    public function isClientChat(): bool
+    {
+        return ($this->purpose ?? ChatPurpose::Client) === ChatPurpose::Client;
+    }
+
+    public function isGroup(): bool
+    {
+        return $this->chat_type === ChatType::Group;
+    }
+}

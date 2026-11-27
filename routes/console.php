@@ -1,0 +1,48 @@
+<?php
+
+use App\Crm\SolvedQuestion;
+use App\Crm\TicketTracker;
+use App\Evals\EvalRunner;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schedule;
+
+/*
+| The hosting runs only `* * * * * php artisan schedule:run`.
+| Tasks are closures (Schedule::call), so they run in-process and do not
+| need proc_open(), which shared hosting often disables.
+*/
+
+Schedule::call(function (): void {
+    Cache::put(config('bots.scheduler.heartbeat_key'), now()->toIso8601String(), now()->addDay());
+})->everyMinute()->name('platform:heartbeat');
+
+Schedule::call(function (): void {
+    Artisan::call('bots:recover-stuck');
+})->everyMinute()->name('bots:recover-stuck')->withoutOverlapping(5);
+
+/*
+| There is no permanent queue worker: once a minute a worker drains the
+| queue and exits before the next minute starts.
+*/
+Schedule::call(function (): void {
+    Artisan::call('queue:work', [
+        // Customer messages first, then the steps of the checks of test questions.
+        '--queue' => 'default,'.config('bots.eval.queue'),
+        '--stop-when-empty' => true,
+        '--max-time' => (int) config('bots.queue.worker_max_time'),
+        '--tries' => 1,
+    ]);
+})->everyMinute()->name('bots:queue')->withoutOverlapping(5);
+
+Schedule::call(function (): void {
+    app(SolvedQuestion::class)->askWhereQuiet();
+})->everyFiveMinutes()->name('crm:ask-if-solved')->withoutOverlapping(5);
+
+Schedule::call(function (): void {
+    app(TicketTracker::class)->closeSilent();
+})->everyTenMinutes()->name('crm:close-silent-tickets')->withoutOverlapping(5);
+
+Schedule::call(function (): void {
+    app(EvalRunner::class)->recoverStalled();
+})->everyMinute()->name('bots:eval-recover')->withoutOverlapping(5);

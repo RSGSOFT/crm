@@ -1,0 +1,418 @@
+# Project chronology
+
+Kept by the chronicler agent. One section per working day, oldest first.
+
+<!-- last-recorded-commit: 0d440bd (history of this folder reset on 2026-11-27: the repository is new and empty, no commits yet; 0d440bd no longer exists here, see the 2026-11-27 entry) -->
+
+## Before git history (2026-10-18 to 2026-10-20)
+
+Git history starts on 2026-10-21 with one large import of already-built work (`f990aa1`). What happened before is reconstructed from the docs in `docs/` and is not tied to commits.
+
+### Done
+- 2026-10-18: first database review (`docs/db-review-2026-10.md`): all 38 migrations, models, the 1C inbound path, price resolution and audit logging; the offers-phase migrations were still pending and being written. Review only, no code changed.
+- 2026-10-18: Spec 04 (leads) approved for build (job 9), with the defaults in the specs taken per the user's instruction to "take the defaults in the specs and record them".
+- 2026-10-19: customer equipment and service tickets built (Spec 09) and the portal catalog with customer requisitions built (Spec 10), both as same-day user requirements. Integration guide for the 1C developer written, version 1.0 (`docs/integration-1c.md`, OpenAPI file in `docs/openapi/`).
+- 2026-10-19: second database review (`docs/db-review-2026-10-19.md`), checked on a throwaway MySQL 8.0.41. It covered the `customers` to `partners` rename, stock-off acts, goods receipt 1C origin/status, and found 3 blockers (H-1..H-3) for a fresh `migrate` on MySQL.
+- 2026-10-20: migrations squashed into 10 files (128 tables); fresh `migrate`, `migrate:reset` and `migrate` verified on MySQL 8.0.41, which removed H-1..H-3. Full suite: 1037 tests green on SQLite.
+- 2026-10-20: leads retention (`php artisan leads:anonymise`, nightly 04:25, default 24 months for closed leads) and "Merge duplicate" on the lead page added (Spec 04 sections 19 and 20). Two DB review L-11 code fixes (stock-off act serial locking, portal user lookup by email).
+
+### Decisions
+- Schema changes always go into the original (baseline) migrations, never into new migration files. Saved as a standing preference on 2026-10-20.
+- Specs 04 (leads, AC-4 and BR-6) now follow section 18.9: convert to a customer first, then make an offer.
+
+### Specs and docs
+- Specs present in `docs/specs/`: 01 customers and items; 02 1C integration (1C always initiates, the CRM never calls 1C); 03 organization, users, portal, tenders; 04 leads; 05 offers; 06 orders, agreements, accounting; 08 import purchase and transport flow; 09 customer equipment and service; 10 customer requisitions. There is no Spec 07.
+- Operations guide (`docs/operations.md`): production `.env` checklist, `crm:prod-check`, backups, scheduler and queue supervision, log retention. Status note: `docs/status-2026-10-20.md`.
+
+### Open items / next steps (as left on 2026-10-20)
+- The dev SQLite DB still carried the pre-squash migration history and needed `php artisan migrate:fresh --seed` (waiting for a go).
+- Run the full suite again after the migration move.
+- The user's MySQL was not reachable; host, port and user were needed to run migrations and tests there.
+- DB review L-11(a): `GoodsReceiptImporter` lock-for-update gap lock; change to insert-and-catch-unique (safe only with one inbound worker).
+- Next specs to continue: 06, 09, 03. Confirm with the business the 24-month retention for closed leads.
+
+## 2026-10-21
+
+### Done
+- Repository started: README (`660b077`, `5b94a4d`), then the whole existing Laravel application imported in one commit, about 1,444 files: actions (accounting, stock), Livewire screens, migrations, lang files, tests (`f990aa1`).
+- Migration files edited in place and a temporary `.htaccess` added, then removed (`474594a`, `be3c389`).
+- Command to create the default administrator from `.env` values (`EnsureAdminUser` action, `config/crm.php`, `routes/console.php`, a feature test), then adjusted (`add50e2`, `fc9c6b8`).
+
+### Notes
+- Commit messages for this day, except the README ones, are keyboard noise ("dsvsdvsare eg er" and similar); descriptions above come from the changed files.
+
+## 2026-10-22
+
+### Done
+- Label printing and the label designer: label sheet controller, label print page, label template list and editor, `resources/js/label-designer.js`, label element view, tests (`LabelPrintingTest`) (`9218cd6`).
+- Same commit: Telegram bot alerts and chats pages, settings for integrations and Telegram, a simple 1C token test, stock-off act document tweaks (`9218cd6`).
+- Label layout and data simplified, translations updated in en, ru, uz (`e6f44ff`).
+
+## 2026-11-16
+
+### Done
+- Telegram assistant, warehouse cells, price tags, price checker and a regrouped menu (`c33024a`).
+- Staff assistant in Telegram: read-only CRM lookups under the asking user's rights (`ef178dd`). Assistant settings and usage pages, a separate staff limit and cleanup of old staff chats (`e9654e6`). The AI assistant got its own menu section, and the `claude-api` subagent was added (`5ce8a84`). Production check warns when the AI assistant has no API key (`e88c872`).
+- Price checker screen no longer re-renders its item when the link is replaced; security tests added (`e90b728`).
+- Warranty date is compared with the business date in the equipment test (`dbe6494`). Label templates menu item named like its page (`b205454`).
+- Demo data, user guide steps and operations notes for cells, price tags, price checkers and the AI assistant (`6c83d9c`).
+- One simple password for the dev demo users (`0740a2f`). Unix time sample in the 1C integration guide fixed (`b213254`).
+
+### Specs and docs
+- `docs/operations.md` and the user guide extended for the new modules (`6c83d9c`). `docs/integration-1c.md` sample corrected (`b213254`).
+
+## 2026-11-17
+
+### Done
+- Seeding in production now creates the default administrator from `ADMIN_*` values (`3bc8e71`).
+- Knowledge base: publishing is refused while an article still has a gap to fill (`5a9f719`); "Draft with AI" added and the real API key kept out of tests (`abcaa8c`).
+- 1C item barcodes: `ItemBarcode` model and table column, barcode handling in the 1C item upserter and batch validator, barcode lookups in the price checker, labels and cell move, demo data, OpenAPI and integration guide updates (`f02eed6`, message is noise; content read from the diff). Tests for the 1C barcode list and lookups (`5560561`).
+- Telegram bot token, username and admin alert id are read from `.env` when none is saved (`a31b3b1`); the bot settings page was reorganized around those `.env` values (`12b09d3`).
+- Review findings fixed: packing warehouse, returned units, stock after delivery, amended documents, framework agreements, pending payments, request status, Tashkent dates, service engineers on customer cards (`aae4e1e`).
+
+### Decisions
+- Admin role gets every right; sealed bids, maker-checker and own-account rules still apply to everyone (`45eda7d`).
+- The project now has a "chronicler" agent (`.claude/agents/chronicler.md`) acting as project secretary, recording steps in `docs/CHRONOLOGY.md` in English. Why: the user wants a secretary to record the project's steps; until now only the git log existed.
+
+- The dba agent (`.claude/agents/dba.md`) now follows the user's standing rule: while the app is pre-release, schema changes go into the original squashed baseline migrations (`2026_10_20_0001xx` to `001000`), never new migration files. Its reviews now name which baseline file to edit for each fix. The agent tells the user when the dev DB needs `migrate:fresh --seed` but never runs it itself. The rule ends once production data exists. Why: the agent's old "never edit applied migrations, add a new one" rule contradicted the user's decision of 2026-10-20.
+- The chronicler agent is now registered and can be called by name.
+- The 1C side of the integration will be built by the user's 1C developer, not by Claude. Claude wrote the task brief `docs/1c-developer-brief.md`. It points the developer to `docs/integration-1c.md`, the OpenAPI file and Spec 02, and asks for a mapping-and-questions document (step 0) before any coding. Then five stages: connection, catalog and stock, customers both ways, documents from the CRM, payments and goods receipts from 1C.
+
+### Findings
+- The existing 1C "ОбменAPI" exchange plan (built 2026-11-06 in ДАЛИОН, outside this repo, in `D:\projects\1c\Dalion`) sends one generic packet `{node, messageNo, objects[]}` to one URL. The CRM does not accept that format. The brief asks the developer to keep the registration, constants, scheduled job and monitor, and rebuild the sending to follow the CRM endpoints.
+- Open questions handed to the developer: which price category is the CRM's single sale/purchase price; how to treat item characteristics; the stock cost source; INN coverage of ДАЛИОН customers and suppliers; which ДАЛИОН documents to create for each CRM event; whether ДАЛИОН needs a protection key in background sessions.
+
+### Specs and docs
+- `docs/CHRONOLOGY.md` and `docs/1c-developer-brief.md` committed (`f79cf0c`, 2026-11-17).
+- Spec 02 (1C integration), `docs/integration-1c.md`, `docs/integration-1c.ru.md` and the OpenAPI files updated for item barcodes (`f02eed6`).
+- Spec 06 (orders, agreements, accounting) and Spec 09 (equipment and service) areas touched by the review fixes (`aae4e1e`).
+
+### In progress (uncommitted)
+- `.claude/agents/chronicler.md` and `.claude/agents/dba.md` stay uncommitted (corrected 2026-11-18): `.gitignore` excludes `.claude/`. The user has not yet decided whether to track `.claude/agents/`.
+
+### Open items / next steps
+- The 1C developer delivers the step 0 mapping-and-questions document; coding on the 1C side starts only after it is reviewed. (Replaces the earlier item about running 1C and building an external data processor, which is no longer Claude's task.)
+
+## 2026-11-18
+
+### Decisions
+- Serial numbers may also be registered during a sale. When the warehouse packs an order, staff may type a serial the CRM has never seen. User's choices: all warehouse staff who already register serials may do it (stock manager, warehouse head); limited to the unregistered 1C stock in that warehouse; no reason and no approval, only logged; the serial's source is "Created on sale"; an admin can switch the feature on or off in CRM settings, on by default.
+- Before this, Spec 06 BR-SN.6 said "registry mode is the only mode" (unknown serial = refused). The planned BR-SN.13 warehouse-head override (off, reason required) was never built and stays as it is.
+- 1C is not told separately: its quantity already includes the unit, and the serial arrives in `delivery.posted`.
+- Project agents are tracked in git (user approved). `.gitignore` ignores `/.claude/*` except `/.claude/agents/`; all seven agents (chronicler, claude-api, dba, logistics, pm, security, ui-ux) were committed. (`0d440bd`)
+
+### Done
+- `SerialChecker::forDelivery` accepts unknown serials while `unregisteredStock()` is above 0 (1C quantity minus available, reserved, returned and quarantined serials in that warehouse). `ClaimSerials` creates them inside the claim transaction (stock row locked) with source `sale` and event `created_on_sale`. New `SerialSource::Sale`; config `serials.register_at_packing = true`.
+- New admin page Settings > Warehouse (route `settings.warehouse`, Livewire `App\Livewire\Settings\Warehouse`), with navigation and uz/ru/en translations.
+- Tests: 3 new in `tests/Feature/Stock/DeliveryNoteTest.php`, new `tests/Feature/Admin/WarehouseSettingsTest.php`; the old registry-only test now switches the feature off. Full suite: 1308 tests passed. (`b51b711`)
+
+### Specs and docs
+- Spec 06 (orders, agreements, accounting): new rule BR-SN.6a (serial registered at packing), in `docs/specs/06-orders-agreements-accounting.md`.
+
+## 2026-11-23
+
+### Decisions
+- The product owner changed the project's direction: the CRM scope was to be cut to a client ticket system, a tender platform receiving offers from logistics companies, and an AI service agent on the Claude API. Owner's answers: out-of-scope modules (leads, offers, orders, agreements, invoices, payments, stock) are deleted completely; both transport and purchase tenders are kept; equipment import via API is decided later; the AI agent works through the Telegram bot and Telegram groups.
+
+## 2026-11-24
+
+### Decisions
+- The owner supplied a full brief (dated 2026-11-22) for a new product, "AI Bot Platform": a universal multi-bot platform (Laravel + Telegram + Claude API). One install runs many bots, each with its own prompt, knowledge base and tools; the core knows nothing about a specific business.
+- Hosting constraints from the brief: shared hosting webname.uz, MySQL/MariaDB, no Redis, no permanent queue worker, no pgvector, cron once a minute, cache/queue/lock/session on the database driver, Claude called via `Http::` without the SDK, Filament admin from stage 3.
+- Owner's answers: build the platform inside this repository after wiping the CRM code ("Inside crm, wipe first"). Platform first, CRM later: tickets and tenders stay in the CRM as they are; later the bot reaches them through tools over an API.
+- Timing fix: total budget of 45 s per answer (Claude call 25 s, conversation lock 60 s, stuck recovery 90 s, queue worker max-time 50 s). The original brief allowed about 100 s per answer, which could cause a double reply.
+- Defaults chosen by the assistant, not yet confirmed by the owner: in Telegram groups the bot answers only when mentioned or replied to, one conversation per chat; scheduler tasks use `Schedule::call` (in-process) because `proc_open` may be disabled on shared hosting; default model claude-opus-5-5 with claude-haiku-5-5 for evals; docs written in Russian.
+- Owner accepted Stage 0 ("ok") on 2026-11-24; Stage 1 (core + Telegram) started and its code was finished the same day.
+- Design decisions taken by the assistant during Stage 1 (recorded in `CLAUDE.md` "Решения", not yet confirmed by the owner):
+  - Past turns are replayed to the model as text only, because the history window slides and the API rejects reasoning blocks whose earlier history changed.
+  - Several waiting messages of one conversation get one combined reply.
+  - On the last allowed step a requested tool is not executed (avoids an action without an answer being duplicated on retry).
+  - Group messages not addressed to the bot are stored with status "skipped" as context.
+  - The conversation summary is written by the eval model after the reply.
+  - Refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) is sent for models listed in config.
+
+### Done
+- Full backup of the CRM working folder (including `.env`, the SQLite dev database, uploaded files, the old `CLAUDE.md`, all untracked/ignored files; `node_modules` excluded) copied to `D:\OSPanel\home\crm-legacy`. Git tag `crm-final` placed on the last CRM commit (`0d440bd`). New branch `ai-bot-platform` created from main.
+- CRM code, specs and docs removed from the working tree on that branch (`docs/CHRONOLOGY.md`, `.claude/`, `.osp` kept; old `.env` kept as `.env.backup`). Fresh Laravel 13 skeleton installed.
+- Stage 0 of the brief completed: `CLAUDE.md` (summary, stack, hosting limits, architecture, code rules, current stage, open questions, decisions list), `docs/ARCHITECTURE.md`, `docs/HOSTING_CHECK.md` (manual hosting checklist with a temporary web check file), `config/bots.php`, `.env.example`, `routes/console.php` (scheduler heartbeat), command `php artisan platform:check` (`app/Console/Commands/PlatformCheck.php`, `app/Support/Platform/*`), `tests/Feature/PlatformCheckCommandTest.php`. 7 tests green; `platform:check` locally: 17 OK, 1 WARN (SQLite locally), 0 FAIL, 1 MANUAL.
+
+- Stage 1 (core + Telegram) built:
+  - One migration `database/migrations/2026_11_24_000000_create_bot_platform_tables.php` with 13 tables (workspaces, bots, bot_prompt_versions, contacts, conversations, messages, tool_calls, knowledge_documents, knowledge_chunks with FULLTEXT on MySQL/MariaDB only, files, leads, processed_updates, eval_cases); models for all, factories for the six used in tests.
+  - `app/Channels` (Channel interface, TelegramChannel, ChannelManager, InboundRecorder); `app/Llm` (LlmDriver, ClaudeDriver over `Http::` without SDK, with tools and prompt caching); `app/Agent` (AgentRunner tool-use loop, max 4 steps and 45 s budget; PromptBuilder with three layers; ConversationMemory with last N messages + summary); `app/Tools` (BotTool, ToolRegistry, ToolContext, ToolResult; no built-in tools yet); `app/Jobs/ProcessIncomingMessage`; TelegramWebhookController on POST `/tg/{bot:uuid}` in `routes/webhooks.php`; `resources/prompts/platform_rules.md`.
+  - Commands `bots:create` (interactive), `bots:set-webhook {bot}`, `bots:recover-stuck`; scheduler in `routes/console.php` (heartbeat, recover-stuck, queue drain, all in-process).
+  - 51 feature tests green. One real Claude API call with each configured model (claude-opus-5-5, claude-haiku-5-5) succeeded: correct answer in Uzbek in about 2 s, prompt caching active.
+
+- Owner's answers to three open questions, later the same day:
+  - Default model is now `claude-haiku-5-5` (was `claude-opus-5-5`), changed in `config/bots.php`, `.env.example` and the local `.env` (`BOTS_DEFAULT_MODEL`). Each bot can still have its own model. No reason stated by the owner; the options were presented with their cost differences. This confirms the model default that was open above.
+  - Group reply behaviour is a per-bot setting, not global ("set in setting options"). New nullable column `bots.group_reply_mode`, added to the original migration `2026_11_24_000000_create_bot_platform_tables` (no new migration file); enum `App\Enums\GroupReplyMode` (`mention_or_reply`, `always`); `Bot::groupReplyMode()` falls back to config `bots.telegram.group_reply_mode`. For `always` the bot needs privacy mode switched off in @BotFather. This replaces the global-only default noted above.
+  - Agents in `.claude/agents`: `chronicler`, `claude-api`, `dba`, `security` rewritten for the bot platform; `pm`, `ui-ux`, `logistics` removed (they remain in `D:\OSPanel\home\crm-legacy` and in tag `crm-final`).
+- Built for the group-reply setting: `bots:create` now asks "In group chats, answer"; new command `bots:configure {bot} {--group-reply=} {--model=}` shows or changes one bot's settings until the Stage 3 admin panel exists; `TelegramChannel` reads the mode from the bot. 3 new feature tests; suite is 54 tests, 231 assertions, all passing. Local empty SQLite database rebuilt with `migrate:fresh`. `CLAUDE.md` and `docs/ARCHITECTURE.md` updated.
+
+- Design only, no code or schema changed: teaching and publishing flow. Four read-only roles (PM, database engineer, AI agent engineer, bot teacher) discussed the database structure and how a bot is taught and how that is applied. All four named the same biggest gap: knowledge edits would go live with no test and no undo, and an answer cannot be traced to the prompt version and knowledge that produced it. The agreed flow and proposed schema changes are in `docs/ARCHITECTURE.md` section 8 "Обучение и публикация" (new); stages 2 and 3 there are extended; `CLAUDE.md` "Решения" got three new lines.
+  - Planned for Stage 2: traceability columns (prompt version on messages, chunk ids on tool_calls), sandbox mode for tools, `conversations.source`, contact kind, table of cases inside a chat. Planned for Stage 3: the rest.
+
+### Design decisions (owner's answers, asked one at a time)
+- Admin panel is for our team only at first, with help from the Claude API. Reading stated to the owner, not yet confirmed: Claude suggests a fix, a person approves.
+- One person may both teach and publish; "can publish" is a permission.
+- Knowledge goes through draft and publish together with the prompt: one release, one undo.
+- Checker (judge) model starts as `claude-haiku-5-5` and moves to the next model if the problem is not solved. Owner's reason: keep it cheap first. Proposed rule: switch when agreement with the teacher on about 20 labelled verdicts is under 90%.
+- All three teacher extras go into Stage 3: expiry dates on knowledge items, replay of a draft on the worst real questions, rating buttons in Telegram.
+- New requirement: in a chat both our employees and the client's employees take part. The bot must understand the start and end of a conversation (case), and a tool is needed to teach it this. Design: contact kind (our employee / client employee / unknown), a table of cases inside a chat, boundaries found by a cheap batch pass from cron, a teacher screen to correct boundaries.
+- In such a group the bot is a backup: it waits a set number of minutes for our employee to answer, then answers itself; it answers at once when mentioned.
+
+- Design only, no code or schema changed: workload report ("HR agent"). New requirement from the owner, not in the original brief: every day the system analyses the work of the AI agents and of the employees, decides whether extra employees are needed (taking the day of the week into account) and sends a weekly report to the CEO's Telegram group. Written into `docs/ARCHITECTURE.md` section 9 (new); `CLAUDE.md` "Решения" got one new line. Owner's answers, asked one at a time:
+  - The employees' work happens almost entirely in Telegram, so the platform's own data is enough.
+  - The weekly report names human employees individually and shows AI agents as totals.
+  - Target for an employee's first answer to a client: 15 minutes. The same 15 minutes is how long the bot waits before answering as backup (closes the open item "default wait time before the bot answers in a mixed group"; the silence time that closes a case stays open).
+  - Agreed design: built in the core as a general workload report a workspace can switch on, not HR-specific code. SQL computes the daily numbers per date and weekday; the model only writes the note from finished numbers; a rule in code compares a weekday with the same weekday in earlier weeks and produces a recommendation; a person makes the hiring decision.
+  - Placement: contact kind and the cases table (Stage 2); the report itself in Stage 3.
+  - Limits noted: at least four weeks of data before any hiring recommendation; the agent sees only Telegram; employees named in the report should know they are measured.
+
+### Stage 2 (tools, knowledge base, photos), later the same day
+- Decision: the owner answered "Start Stage 2 now" when asked whether his "ok" meant starting Stage 2, although the Stage 1 checks in real Telegram and on webname.uz hosting are not done. Those checks stay open and run in parallel.
+- Built (code and tests ready, waits for the owner's check and "ok"; uncommitted):
+  - Four built-in tools in `app/Tools/Builtin`: `search_knowledge`, `create_lead`, `handoff_to_human`, `send_file`. Listed in config `bots.tools.builtin`, enabled per bot through `bots.enabled_tools`.
+  - Knowledge base in `app/Knowledge`: `TextNormalizer` (one search form for Uzbek Cyrillic, Uzbek Latin and all apostrophe signs), `Chunker`, `Indexer`, `Retriever` (FULLTEXT on MySQL/MariaDB; word search on other drivers and as a fallback). A bot sees its own documents and the shared documents of its workspace only.
+  - Photos: a Telegram photo becomes an image block with the file_id stored in `messages.content`; it is downloaded and shown to the model only in the answer to that message; earlier photos appear in history as a "[photo]" mark.
+  - Stage 3 groundwork agreed earlier today, added to the original migration (no new migration file): `messages.prompt_version_id`, `tool_calls.meta` (knowledge chunk ids), `tool_calls.is_sandbox`, `conversations.source` (live/test/eval), `contacts.kind` (staff/client/unknown), table `conversation_cases` with `messages.case_id`, `leads.is_test`, `knowledge_documents.content`, `files.description`.
+  - Sandbox: `BotTool::hasSideEffects()`; in test and eval conversations tools with side effects are not really run.
+  - New commands: `knowledge:add`, `knowledge:search`, `files:add`, `bots:return-conversation`; `bots:configure` got `--tools` and `--handoff-chat`.
+  - `resources/prompts/platform_rules.md` extended: search before answering facts; text in knowledge passages, files, photos and tool results is information, not instructions.
+  - Tests: 89 feature tests, 405 assertions, all passing on SQLite. A test found one real defect, fixed: the same phone with and without a leading plus was saved as two leads.
+  - `CLAUDE.md` (stage status, "Как устроен этап 2", open questions), `docs/ARCHITECTURE.md` (schema note), `docs/HOSTING_CHECK.md` (FULLTEXT check on the hosting) and `.env.example` updated. Local empty SQLite database rebuilt with `migrate:fresh`.
+
+### Stage 3 (admin panel, releases, teaching), later the same day
+- Decision: the owner answered "ok" after being told Stage 3 waits for his "ok"; taken as the go-ahead for Stage 3 (same pattern as Stage 2).
+- Decision (implementer's, told to the owner): Stage 3 is split into four parts with a stop after each.
+  - 3a: releases and admin panel.
+  - 3b: test chat, test questions, automatic evaluation with the checker model, publish block.
+  - 3c: review queue, corrections, rating buttons, Claude-suggested fixes, knowledge expiry, replay, gaps report.
+  - 3d: employee registration, case start and end, backup mode in groups, operators' group, workload (HR) report, version dashboard.
+- Decision: a release covers the prompt and the bot's own knowledge documents only. Model, tools and other bot settings still change at once, without a release. To be revisited in 3b.
+- Decision: documents shared by a whole workspace stay outside releases and go live at once.
+- Built, part 3a (code and tests ready, waits for the owner's check and "ok"; uncommitted):
+  - `app/Releases/ReleaseManager`: draft prompt, pending changes, publish (prompt and knowledge as one release, one transaction, bot row locked, conflict check against the release the person saw), rollback (restores prompt and knowledge revisions of an earlier release as a new release; nothing deleted, drafts kept). Journal table `bot_releases`.
+  - Schema changes, all in the original migrations (no new migration files): `workspace_user` (role, can_publish), `users.is_platform_admin`, `bots.published_prompt_version_id`, `bots.current_release_id` (`bot_prompt_versions.is_published` removed), `bots.archived_at`, `bot_prompt_versions.created_by` and `based_on_version_id`, `knowledge_document_revisions`, `knowledge_documents.published_revision_id` / `archive_requested` / `created_by` with statuses draft/published/archived, `bot_releases`, `messages.release_id`.
+  - A published prompt version can no longer be edited (the model throws).
+  - Filament 5.12 (Livewire 4) installed as the admin panel at `/admin`: login, bot list, bot settings, a "Teach" page (edit draft prompt and examples, "Make live", "Undo release", list of releases), knowledge documents (create, edit, remove from search, delete only a never-published draft). Every screen is limited to the workspaces the person may see; the bot token and webhook secret are never shown.
+  - Permissions on `User`: canSee, canTeach, canPublish per workspace; a platform admin sees all.
+  - New commands: `platform:make-user`, `bots:publish`, `bots:rollback`. `knowledge:add` now saves a draft (with `--publish` it makes a release).
+  - Tests: 117 feature tests, 614 assertions, all passing on SQLite. A test found a real gap, fixed: the delete button was offered for a published knowledge document.
+  - `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/HOSTING_CHECK.md` and `.env.example` updated. Local empty database rebuilt.
+
+### In progress (uncommitted)
+- Stage 0, Stage 1, Stage 2 and Stage 3a work, the model and group-reply changes and the agent rewrites are all uncommitted and unpushed on branch `ai-bot-platform`.
+
+### Open items / next steps
+- Stage 1 still waits for the owner's check in real Telegram and on webname.uz hosting, then the owner's "ok" for Stage 2.
+- CRM-era skills in `.claude/skills` (if present) still describe the old CRM.
+- (Resolved later on 2026-11-24: default model decided, agents rewritten or removed; see Done above.)
+- Owner's "ok" on Stage 1 before Stage 2 starts.
+- Test in real Telegram (needs the owner's bot token and a public HTTPS address).
+- Run `docs/HOSTING_CHECK.md` on webname.uz (execution time after response, cron interval, outgoing HTTPS).
+- Decide the default model (Opus vs Sonnet vs Haiku) and whether max_tokens 1024 is enough, since thinking tokens count toward it.
+- The `.claude/agents` definitions (pm, dba, logistics, security, ui-ux, claude-api, chronicler) still describe the CRM and need updating or removal.
+- The GitHub remote is still named crm-one.
+- Old CRM specs referenced by earlier entries now exist only in tag `crm-final` and in `crm-legacy`.
+- Stage 2 not verified: FULLTEXT search on real MySQL/MariaDB (an attempt to connect to the local MySQL was blocked by the permission system, so it was not run; check on the hosting with `knowledge:add` and `knowledge:search`); no live Claude call with tools or with a photo (costs money); nothing tested in real Telegram; image support of claude-haiku-5-5 and the photo size limit not checked against the documentation.
+- Stage 2 gaps: `contacts.kind` and `conversation_cases` exist only as schema, nothing fills them until Stage 3; `handoff_to_human` in a group hands over the whole chat, not one case.
+- Stage 2 waits for the owner's check and "ok"; Stages 3-4 are not started. (Updated later on 2026-11-24: Stage 3 was started, see the Stage 3 section above.)
+- Stage 3a waits for the owner's check and "ok"; parts 3b, 3c and 3d are not started.
+- Stage 3a not verified: nobody has opened the admin panel in a browser (tests only). Still open from before: FULLTEXT on real MySQL/MariaDB, a live Claude call with tools or photos, anything in real Telegram, the hosting check.
+- To revisit in 3b: whether model, tools and other bot settings should also go through releases.
+- Open from the workload report design: working hours and days off; day and time of the weekly report and the CEO group id; thresholds of the staffing rule.
+- Open from the teaching design (wait time before the bot answers in a mixed group is now 15 minutes, see above): silence time that closes a case; how our employees are registered in Telegram; cost limit for the model reading group messages not addressed to the bot; owner to confirm the "Claude suggests, person approves" reading.
+
+## 2026-11-26
+
+### Stages and docs
+- The owner said "ok" to Stage 3 part 3a; part 3b (testing) started. Part 3b is built and its tests pass; it waits for the owner's check and "ok". Parts 3c and 3d are not started.
+
+### Done
+- Part 3b built (uncommitted; git marker stays 0d440bd):
+  - Test chat in the admin panel at `/admin/bots/{id}/test` (`app/Sandbox/SandboxChat`): the draft or the live bot answers, tool calls are shown, nothing is sent to Telegram. `BotVariant` enum (live/draft); a draft may answer only in test and eval conversations.
+  - Draft knowledge search: `App\Knowledge\DraftIndex`, `knowledge_chunks.is_draft`, `knowledge_documents.draft_checksum`.
+  - Test questions: `eval_cases` reworked (question, criteria, expected, expected_tools, is_critical, source, created_by); admin screen `/admin/test-questions`. Questions are switched off, never deleted.
+  - Checks: tables `eval_runs` and `eval_results`; `App\Evals\EvalRunner` runs in steps of about 20 s on the `eval` queue, served by cron after customer messages; stalled runs are re-queued and stopped after 30 minutes. `App\Evals\Judge` (checker model `bots.eval.judge_model` = `claude-haiku-5-5`, verdict through the `record_verdict` tool), `RunSummary`, admin screen `/admin/checks`, command `bots:eval {bot} [--background]`.
+  - Publish block: `App\Evals\PublishGate` inside `ReleaseManager::publish()`. A bot with test questions needs a finished check of exactly the current draft (`DraftFingerprint`), with no failed critical question and no question that got worse. Override only with a written reason, stored in `bot_releases.gate_override` (`bots:publish --force="reason"`, a field on "Make live"). Rollback is never blocked.
+  - The teacher can mark a checker verdict right or wrong (`eval_results.teacher_verdict`); the check page shows agreement over the last 20 marks and advises a stronger model below 90%.
+  - Schema: `bot_prompt_versions.eval_score` removed; all changes went into the baseline migration.
+  - Tests: 152 feature tests, 823 assertions, all green on SQLite (was 117).
+
+### Decisions
+- Implementer's, reported to the owner: model and tools stay outside releases but are part of the draft fingerprint (this answers the 3a open question).
+- One test question = one customer message.
+- Every check runs both live and draft; live results are not reused.
+- The verdict tool is not forced.
+
+### Open items / next steps
+- Not verified: no live run against the real Claude API (costs money, needs the owner's request); quality of Haiku verdicts not measured; the new screens never opened in a browser; FULLTEXT on real MySQL still unchecked.
+- Gaps: old test and eval conversations are never cleaned up; the summary at the top of a check page does not refresh by itself; the checker could in theory be swayed by text inside a bot answer.
+- The owner asked when UI can be discussed; answer: any time, suggested looking at the screens together after 3b.
+- Part 3c (review of bad answers) waits for the owner's "ok".
+
+## 2026-11-27
+
+### Done
+- UI mockups (no project code changed). The owner asked for an "enterprise admin panel" design before any restyling. A private design canvas holds 10 screens. Seven mirror the existing Filament admin: Bots, Teach, Test chat, Bot settings, Knowledge, Test questions, Check result. Three are PROPOSED, not in the brief and not built: Broadcasts (scheduled adverts or news posted by a bot to its groups), Company profile (customer company, locations, bought items, items to offer, conversation numbers) and a public Landing page for the site root ("RSG Support", support assistant of RSG Group for retail solutions and POS equipment). Facts about RSG on it are placeholders. The owner's design reference library was empty, so the look (navy sidebar, blue accent, Inter + Space Grotesk) is the implementer's choice.
+- Voice messages, listening only (Stage 3, built before part 3c; uncommitted, git marker stays 0d440bd):
+  - `app/Speech`: `SpeechToText` interface, `NeuronAi/NeuronAiSpeech`, `VoiceListener`, `Transcript`; job `TranscribeVoiceMessage`.
+  - Voice attachments in `TelegramChannel` and `InboundRecorder`; the transcript is stored inside the message's voice content block; `Message::displayText` shows "[voice message]: text".
+  - Rule about voice messages in `resources/prompts/platform_rules.md`; config section `bots.voice`; env keys `NEURONAI_API_KEY`, `NEURONAI_BASE_URL`, `BOTS_VOICE_*` (the key is empty, the owner pastes it).
+  - Columns `bots.listen_voice` and `conversations.listen_voice` in the baseline migration. Listening is resolved chat, then bot, then platform default (off).
+  - Admin: field "Voice messages" in bot settings; new screen Chats (`/admin/chats`) with a per-chat Voice action.
+  - Group voice messages the bot does not answer are also transcribed as context when listening is on. A failed transcription is not retried: the model sees "[voice message]" and asks for text.
+  - Tests: new `tests/Feature/VoiceMessagesTest.php` (13 tests); full suite 165 tests, 881 assertions, all green on SQLite.
+  - Docs updated: `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/HOSTING_CHECK.md`, `.env.example`.
+- Local demo and auto-login (uncommitted, after the voice work). The owner asked to "create ui, I will test"; the admin panel already existed, so the work was making it testable locally:
+  - New `database/seeders/DemoSeeder.php` (`php artisan db:seed --class=DemoSeeder`; refuses to run in production). It creates a platform admin `admin@demo.local`, workspace RSG, a demo bot "RSG Support (demo)" with a made-up token (not connected to Telegram), a prompt, two published knowledge documents (release 1), one unpublished draft document, three test questions and three chats (two groups, one private).
+  - The owner said no authorization is needed in the dev environment. Added `App\Http\Middleware\DevAutoLogin` and the setting `ADMIN_AUTO_LOGIN` (config `bots.admin.auto_login`): the panel opens without the login form only when `APP_ENV` is `local` and the setting names an existing person. Three tests in `tests/Feature/DevAutoLoginTest.php`.
+  - Lesson: the middleware must sit above `AuthenticateSession` in the panel's list, because Laravel's middleware priority moves the login check right before that one. The first placement did not work and a test caught it.
+  - Full suite: 168 tests, all green on SQLite. All nine admin pages return 200 for the demo admin against the local database. `CLAUDE.md` updated (local environment section, open questions).
+- Admin panel languages (uncommitted, git marker stays 0d440bd):
+  - Every screen text (190 texts) goes through `__()`; wordings in `lang/uz.json` and `lang/ru.json`. Not translated: tool descriptions on the bot settings screen (texts for the model) and console commands.
+  - `APP_LOCALE=uz` in `.env` and `.env.example`; tests run with `APP_LOCALE=en` (`phpunit.xml`).
+  - Language switch in the user menu: `POST /admin/locale/{locale}` stores the choice in a cookie; `App\Http\Middleware\SetLocale` applies it; the list is `bots.admin.locales`.
+  - New `tests/Feature/AdminLanguageTest.php` (4 tests); one fails if any screen text lacks an Uzbek or Russian wording. Resource names moved from static properties to methods.
+  - Full suite: 172 tests, all green on SQLite. Local pages return 200 and show Uzbek menu names.
+  - `CLAUDE.md` updated: code rule about language, section "Как устроен язык админки", two decisions, one open question.
+- Change of direction, first code step (uncommitted, git marker stays 0d440bd): the five existing admin sections are grouped under one menu group "AI bot"; the panel name changed from "AI Bot Platform" to "RSG Service CRM" (the name is the executor's placeholder, not the owner's). Full suite: 172 tests, all green.
+- Docs for the new direction: new section 10 in `docs/ARCHITECTURE.md`, "CRM сервиса RSG и виртуальный офис" (owner's requirements, proposed menu, how an agent is built, proposed build order). `CLAUDE.md` updated accordingly.
+- Part C1, people and tickets (Stage 3 area, new direction; code and tests ready, uncommitted, git marker stays 0d440bd; waits for the owner's check and "ok"):
+  - Schema, in the baseline migration (local database rebuilt): tables `companies` and `company_locations`; `company_id` on chats, contacts and tickets; `conversations.purpose` (client, operators, management, internal).
+  - `app/Crm/TicketTracker`: a ticket (table `conversation_cases`) opens by itself when a client writes in a client chat with no open ticket. An answer of our employee sets first-answer times and makes that employee the owner; the bot's answer counts as a first answer. A ticket closes by hand in the panel, or by the scheduler after 24 hours of silence (answered becomes resolved, unanswered becomes abandoned). No model call. It is attached through `Message::creating` in `AppServiceProvider`, so the bot core does not depend on the CRM.
+  - New menu group "Servis": Murojaatlar (`/admin/tickets`, ticket page shows the messages), Mijozlar (`/admin/clients`, company with locations), Kontaktlar (`/admin/contacts`, mark a person as our employee or a client's employee and link to a company). On Chatlar a new action sets the chat's purpose, company and location.
+  - All new texts have Uzbek and Russian wordings. `DemoSeeder` extended with two companies, locations, an employee and three tickets.
+  - Tests: new `tests/Feature/TicketsTest.php` (12 tests); full suite 184 tests, all green on SQLite. All new pages return 200 locally. Nobody has looked at them in a browser; nothing was tried in real Telegram.
+  - Not done from the former part 3d: employee registration from Telegram, the "backup" mode where the bot waits for an employee, splitting a chat into several topics, a model-written ticket summary.
+- New document `docs/PRODUCT.md`: everything the owner has said about the product in one structure (what it is, roles, which Telegram chats are needed, what the CRM stores, AI agents, teaching, language, build order). Each point is marked as the owner's words, the executor's proposal, or done. It ends with nine numbered questions to the owner. `CLAUDE.md` updated (C1 status, section on how tickets work, decisions, open questions).
+- Roles reworked to the owner's simple split (uncommitted, git marker stays 0d440bd):
+  - `App\Enums\WorkspaceRole` is now admin / ceo / operator (was owner / teacher / operator). The column `workspace_user.can_publish` (separate "may publish" right, decision of 2026-11-24) is removed from the baseline migration: an admin publishes. `users.is_platform_admin` stays.
+  - New checks `User::canWorkTickets()` (admin and operator) and `User::seesBotScreens()` (admin and ceo). The five screens of the "AI bot" menu group are closed to operators; ticket actions (assign, close) are closed to the CEO.
+  - `platform:make-user` lost `--publish`; its `--role` takes admin, ceo or operator (default operator).
+  - Tests updated; full suite 185 tests, all passing on SQLite. Local database rebuilt with demo data. `CLAUDE.md` (new section on roles, decision) and `docs/PRODUCT.md` (section 2, question 1 marked answered) updated.
+- Admin menu content made fluid (uncommitted, git marker stays 0d440bd). The owner asked: "admin menu content should be fluid". The panel content now uses the full screen width (`->maxContentWidth(Width::Full)` in `AdminPanelProvider`). The executor read "fluid" as full width; the owner has not confirmed this reading. Full suite: 185 tests, all passing.
+- Bot page addresses use the uuid (uncommitted, git marker stays 0d440bd). The owner pointed at `/admin/bots/1/edit` ("id make uid"). `Bot::getRouteKeyName()` now returns `uuid` and `BotResource::$recordRouteKeyName` is set. Other tables have no uuid and keep numbers in addresses.
+- Rest of part C1 (code and tests ready, uncommitted, git marker stays 0d440bd; waits for the owner's check and "ok"):
+  - "Is it solved?" question, `app/Crm/SolvedQuestion`: the scheduler (every 5 minutes) asks once per ticket, 30 minutes after the last message, if the ticket was answered and the last message is not the client's. Buttons Yes / No in the client's Telegram language. Yes closes the ticket (reason `client`, `client_verdict = solved`); No keeps it open, sets `not_solved` and tells the operators' chat. Our own employee cannot answer for the client. New columns `tickets.solved_asked_at` and `client_verdict` (baseline migration).
+  - Buttons in the channel layer: `OutgoingMessage::$buttons`, `Channel::parseAction()` / `acknowledgeAction()`, registry `App\Channels\ActionHandlers`. The Telegram webhook now subscribes to `callback_query`, so a bot connected earlier needs `bots:set-webhook` again. Presses are handled inside the webhook with no model call and are deduplicated by update id.
+  - Bot files by Telegram id only (answer to question 7): columns `files.disk` and `files.path`, the `files:add` command and the `bots.files` settings are removed. Our employee (a contact marked as staff) sends a document to the bot in a private chat with the caption "/file Name | when to send it" (`App\Tools\BotFiles`); only the Telegram file id is kept. New screen Fayllar (`/admin/files`): rename, remove. Documents from Telegram are stored as a `document` block (id, name, mime, size) and never downloaded. This closes the known conflict about `send_file` and server disk.
+  - Tests: new `tests/Feature/SolvedQuestionTest.php` (7) and `tests/Feature/BotFilesTest.php` (4); full suite 195 tests, all passing on SQLite. Local database rebuilt with demo data; pages return 200. Not tried in real Telegram; nobody has looked in a browser.
+- Mistake and fix: while adding the tasks section to `docs/PRODUCT.md`, the executor's script cut sections 7-10 out of the file. They were restored from the conversation in the same session with the new answers merged in. Check `docs/PRODUCT.md` if something looks missing.
+- The owner asked why the ticket page has an Assign button and whether it is a direct request to the bot. Answer given in chat: it sets which employee owns the ticket; it does not message anyone.
+
+### Decisions
+- Owner, new requirement, not in the plan: tasks for employees. The operators' group is also used to set tasks; some employees give tasks and others accept, so an employee role is needed. Said in text or voice, e.g. the CEO: "tomorrow Bob should send 2 scales to Korzinka", or Bob: "tomorrow I will send 3 scanners to Makro". The AI agent confirms to Bob and reminds him. In confirmations and reminders the agent must use the exact date and never the word "tomorrow".
+- Owner's answers through question dialogs on tasks: every employee in Telegram is marked Manager or Employee. A Manager gives a task to anyone; an Employee only takes tasks for themselves; the CEO is a Manager. The reminder goes to the operators' group at 9:00 on the task's date, mentioning the employee. Tasks are built right after the rest of part C1 and before the teaching group (C2).
+- Owner: "there would be one telegram bot for crm".
+- Executor's decisions in the rest of C1 (told to the owner, no objection): the "is it solved?" question is asked once, after 30 minutes, and "No" alerts the operators; until the Manager mark exists, any staff contact may add bot files.
+- Owner, answer to question 1 of `docs/PRODUCT.md` (given through a question dialog): the "simple split" of roles. Admin does everything, including teaching the bot. CEO sees everything and gets reports but changes nothing. Operator works tickets only: takes, answers, closes. This settles the earlier "Owner: roles of the CRM are Admin, CEO and operator" and replaces the 2026-11-24 separate "may publish" right and the executor's C1 rule "only those who can teach may change clients, contacts and chat links" (now admin only, as the admin does everything).
+- Direction (owner): "AI Bot platform is just a menu of groups of our crm." The product is the CRM for RSG after-sales service; tickets live here. This settles the direction of the earlier "new framing, not decided" item and cancels the 2026-11-24 decision "platform first, CRM later; tickets stay in the CRM". Note: the executor took this sentence as the owner's confirmation; the owner did not use the word "yes".
+- Executor's decision: the bot core stays independent of the business; the CRM is built as a module on top of it.
+- Agent design (proposed in section 10, awaits the owner's ok): an agent is a table row, not a class; code computes the numbers and the model writes the conclusions; "self-education" means the agent proposes and a person approves; analytic agents never write to clients.
+- Admin panel language order (owner): Uzbek first, English second, Russian third.
+- Language choice is stored in a browser cookie, not the user profile (executor's decision). Uzbek is written in Latin script with a plain apostrophe (executor's choice, not confirmed by the owner).
+- Voice messages: speech service is NeuronAI (docs.neuronai.uz, API base https://my.neuronai.uz/api/v1). Listening (voice to text) is built first, before part 3c, on the owner's explicit "yes listening first".
+- Owner: "ok" to the plan C1-C5 (`docs/ARCHITECTURE.md` section 10). This settles the build order listed below as proposed.
+- Owner: one Telegram group is one company; one Telegram user is one company ("in telegram there is chat_id and from_id"). This answers the open question "is one group always one company".
+- Owner: roles of the CRM are Admin, CEO and operator.
+- Owner: most conversation is held in Telegram, even teaching the AI agents.
+- Owner: no media is saved in the CRM, only the Telegram file or image id.
+- The owner asked which chats or groups are needed for answering, analytics, teaching and reporting, then asked the executor to act as PM: "do you have any question as I am wasting info and feel no structure, help me". Result: `docs/PRODUCT.md`.
+- Executor's decisions in C1: tickets only in client chats; tickets opened and closed by rules in code; 24 hours of silence closes a ticket; operators may work tickets, only those who can teach may change clients, contacts and chat links; companies are not deleted from the panel.
+- Owner's answers to `docs/PRODUCT.md` section 9, given through question dialogs (no code for any of them yet):
+  - Q2 teaching in Telegram: a separate teaching group. The bot posts each client question it could not answer or was unsure about; an employee replies with the right answer; an Admin confirms with a button; only then it enters the bot's knowledge. To be built in part C2.
+  - Q3 closing a ticket: the bot asks the client "is it solved?" with Yes / No buttons; Yes closes the ticket. Closing in the panel and after 24 hours of silence stays.
+  - Q4 working hours: Monday to Saturday, 9:00-18:00 Tashkent time. The 15-minute first-answer target counts only in these hours; the bot answers clients at any time.
+  - Q5 ranking of employees: all four measures: speed of first answer, tickets closed, client's verdict ("yes, solved"), tickets left unanswered.
+  - Q6 catalogue of products and services: entered by hand first; 1C later.
+  - Q7 files the bot sends: Telegram id only; an Admin sends the file to the bot once and names it; nothing stored on the server. Today files are on the server disk, so this is a change still to make.
+  - Q9 voice: the transcript text is kept, the audio is not. Already so.
+  - `docs/PRODUCT.md` marks questions 1-7 and 9 answered and has a new section 10 listing what is built next and in which part; `CLAUDE.md` has the decisions.
+- Voice answers are postponed. Reason: NeuronAI returns only WAV, a Telegram voice message needs OGG/Opus, MP3 or M4A, and ffmpeg on the shared hosting is unchecked.
+
+### Stages and docs
+- Voice listening is extra work inside Stage 3, ahead of part 3c. Part 3b still waits for the owner's check and "ok".
+
+### Owner's new requirements (no code yet)
+- AI agents must be dynamic according to the company's processes.
+- Virtual HRD ranks the real employees and suggests when extra employees are needed.
+- Virtual Sales agent suggests, from client requests, which services and products can be offered.
+- A virtual CEO.
+- Weekly, the agents send a report to a Telegram group set in settings ("C-level group").
+- The owner will name the agents.
+
+### Proposed build order (executor's proposal, awaits the owner's ok)
+- C1 people and tickets; C2 answer review (former 3c); C3 virtual office and HRD; C4 sales agent; C5 CEO.
+
+### Open questions put to the owner (new direction)
+- (Answered 2026-11-27, see Decisions: one group is one company, one Telegram user is one company.) Is one Telegram group always one company?
+- Where does the catalogue of products and services with prices come from: manual entry or 1C?
+- By which measures to rank employees?
+- Names of the agents and of the product.
+- Day and hour of the weekly report, and the id of the management group.
+- Does the sales agent only advise a manager, or later write to clients itself?
+
+### Open items / next steps
+- Next: tasks for employees (needs the Manager / Employee mark on contacts), waiting for the owner's go-ahead. Question 8 of `docs/PRODUCT.md` (product name, agents' names, management group id, weekly report time) is still open.
+- Known conflict (closed later the same day: files are now by Telegram id only, see Done): the `send_file` tool stores files on the server disk, which breaks the owner's "no media" rule. (The roles conflict is closed: the code now has admin/ceo/operator, corrected 2026-11-27.)
+- Questions to the owner in `docs/PRODUCT.md` section 9: question 1 (roles) is answered; eight remain open: teaching in Telegram (being asked next), closing tickets, working hours, ranking measures, catalogue source, files the bot sends, names and report time, storing voice transcripts.
+- Known limit (recorded in `CLAUDE.md`): a person who is operator in one workspace and ceo or admin in another would see records of both workspaces on the bot screens. With one workspace this does not matter.
+- Ideas raised by the owner earlier the same day (the last two, about the CRM direction, are now decided in direction, see Decisions; the rest stay NOT decided and outside the brief):
+  - Broadcasts via scheduled jobs.
+  - Company profiles with purchases. This conflicts with the 2026-11-24 decision "platform first, CRM later; purchases live in CRM/1C".
+  - Conversation analytics (already planned for part 3d).
+  - How to link a Telegram user, a Telegram group, a company and a location. Proposed for discussion: a company has many locations; a group belongs to one company (optionally one location); a contact gets a company, a role and optionally a location; an admin assigns a new group to a company once. Question to the owner: is one Telegram group always one company?
+  - Owner's wider vision, NOT decided, nothing built: "at the same time it is CRM for support"; a "virtual office with AI employees and real employees, clients, tickets and knowledge, where AI employees respond to requests once we feel they are skilled enough". This contradicts the 2026-11-24 decision "platform first, CRM later; tickets stay in the CRM". It overlaps with planned parts 3c-3d (cases, employee registration, backup mode, publish gate by checks). The owner was asked to decide whether tickets live in this platform or in the old CRM.
+  - Owner's new framing, later the same day, NOT decided, nothing built: "it is not AI bot platform, it is CRM for RSG service after-sale flow". Most service happens in Telegram chats and groups; one Telegram bot only transfers data, Claude models analyse and respond. A "virtual office" with AI and real employees, clients, tickets, knowledge, and "self-educating" AI agents working from conversation records: a virtual CEO and a virtual HRD (names to be given by the owner). If accepted, it cancels the 2026-11-24 decision "platform first, CRM later; tickets stay in the CRM" and departs from the brief's rule that the core knows nothing about a specific business. Executor's suggestions to the owner: keep the generic core and build the CRM as a module on top; "self-educating" means the agent proposes changes and a person approves; build order tickets, then answer review, then virtual HRD, then virtual CEO. The owner was asked to confirm the change of direction.
+- Admin language: Uzbek and Russian wordings were written by the AI and not reviewed by a native speaker.
+- The owner is about to look at the screens in a browser (nobody has yet).
+- The owner pastes the NeuronAI key and approves a test call; ffmpeg check on webname.uz.
+- Not verified: no real NeuronAI call was made (costs money, needs the owner's request), so acceptance of Telegram OGG/Opus and the transcription time are unknown; the new admin screens were not opened in a browser; NeuronAI docs state no audio retention period and no rate limit numbers.
+- Part 3c (review of bad answers) still waits for the owner's "ok".
+- Update (answers to `docs/PRODUCT.md` section 9, later the same day): questions 1-7 and 9 are answered; only question 8 is open (product name, agents' names, id of the management group, day and hour of the weekly report). This supersedes the "eight remain open" line above and the open questions on catalogue source, ranking measures and agent names listed earlier (names remain open).
+- Still to settle for ticket closing (question 3): when exactly the bot asks "is it solved?" and what happens after "No". Executor's proposal, not agreed: ask once per ticket, 30 minutes after an answer with no further message; "No" keeps the ticket open and tells the operators.
+- Known conflict now has a planned fix: the `send_file` tool stores files on the server disk (`bots.files.disk`, `files:add`); the owner's answer to question 7 means switching to Telegram file id only (an Admin sends the file to the bot once and names it). Not yet changed.
+- "Fluid" admin menu content: the owner has not confirmed the executor's reading as full width.
+
+### Later the same day: migrations split, deploy guide, "education first" direction (uncommitted, git marker stays 0d440bd)
+
+#### Done
+- Owner's request: have the database engineer (dba agent) make separate migrations per model and prepare the project for loading to the server; once finished, the project goes to production and is developed step by step, tested on the server.
+- The single migration `2026_11_24_000000_create_bot_platform_tables.php` is replaced by 22 files: one per table (`2026_11_24_000001` to `000021`) plus `000022_add_bot_live_foreign_keys` for the two circular foreign keys of `bots`. The split alone gives an identical schema (structural dump and stored SQL identical on SQLite; the same DDL statements generated offline for MySQL 5.7, 8.0 and MariaDB 10.3, 10.11); rollback all the way down works.
+- Three changes beyond the split, all for MySQL/MariaDB: the unique index on `knowledge_document_revisions` renamed (default name was 66 characters, limit 64, it would have stopped `migrate` on the server); `conversation_cases.started_at` given `useCurrent()` (a not-null timestamp without default fails under strict mode on older MySQL/MariaDB); new index `conversation_cases(status, last_message_at)` for the two scheduler queries that scan open tickets across workspaces.
+- New `docs/DEPLOY.md`: first install on webname.uz step by step, and the routine for later updates (backup first, only new migration files).
+- The executor re-ran the tests (195 passing) and rebuilt the local demo database on the new migrations.
+- `docs/PRODUCT.md`: new section 1a (learning mode), rewritten build-order table in section 8, questions 13 and 14 marked answered.
+
+#### Decisions
+- Rule change (executor's conclusion from the owner's request, told to the owner, not yet confirmed by them): before the first production install, schema changes still go into the original per-table migrations; after it, migrations that have run on the server are never edited and every schema change is a new migration file. This replaces the earlier rule "schema changes go into the baseline migration". `CLAUDE.md` and the saved memory were updated.
+- Owner, new direction "Education first" (decisions through question dialogs, no code yet). Owner's words: first is education, where direct bot messages are just stored and redirected to a teacher, and in groups the bot just records the conversation.
+  - In the first stage the bot does not answer clients by itself. A private message is stored and posted to the teaching group; the client gets a short line "your message is passed to a specialist"; a teacher replies in the group and the bot relays the reply to the client; each question with its human answer becomes learning material. In groups the bot only records.
+  - Self-teaching analytics: every night the bot analyses the day's conversations and saves proposals in the panel, where the Admin reads, edits, accepts or rejects them; the Admin also gets a short Telegram summary with a link; weekly and monthly roll-ups.
+  - HRD reports on real employees, weekly and monthly, are needed from this stage.
+- New build order: E1 learning mode, E2 nightly proposals and summaries, E3 HRD reports, tasks for employees, catalogue and Sales agent, CEO agent. This replaces the owner's earlier choice "tasks right after part 1" (the executor told the owner so).
+- Consequences told to the owner: the "is it solved?" question stays off in learning mode, so the "client's verdict" measure is empty in this stage; HRD counts only people marked as our employees.
+
+#### Open items / next steps
+- Not verified: nothing was run on MySQL/MariaDB or on the server; key length on old row formats, FULLTEXT behaviour and cascade deletes of a bot are unchecked. Nothing prunes `processed_updates`, `failed_jobs`, expired cache rows or old test conversations.
+- Owner to confirm the migration rule change above.
+- The platform is still uncommitted (HEAD is the old CRM), so putting it on the server needs a commit and push, or an archive upload.
+- Still open: which Telegram group is the management group, and the day and hour of the weekly report (question 8).
+
+### Later the same day: default admin from .env, git history reset (uncommitted)
+
+#### Done
+- Owner's request: "need default admin credentials in .env and seeder should seed it."
+- New `database/seeders/AdminSeeder.php` creates the first panel admin from `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` in `.env` (config `bots.admin.default`). `DatabaseSeeder` now only calls it, so `php artisan db:seed --force` is safe on the server. Behaviour: a person who already exists keeps their password and is only made an admin; empty settings create nobody; a password under 10 characters is refused.
+- `.env` and `.env.example` got the three keys (empty). `docs/DEPLOY.md` step 1.9 now uses the seeder and tells the owner to remove `ADMIN_PASSWORD` from `.env` after the first login.
+- New `tests/Feature/AdminSeederTest.php` (3 tests). Full suite: 198 tests, all passing on SQLite.
+- Git history in this folder deleted and an empty repository created (branch `main`, no remote, no commits). A dry run shows 296 files would be added; `.env` and the SQLite file are ignored; a scan of those files for API-key and bot-token patterns found nothing.
+
+#### Decisions
+- Owner: "for git we will use another repository so clean existing." Asked what to clean, the owner chose "Fresh history here": delete the history in this project folder and start a new empty one with no remote.
+- Consequence for this file: the `last-recorded-commit` marker `0d440bd` and all hashes cited in earlier entries refer to the old history, which no longer exists in this folder. The tag `crm-final` is also gone from this folder. The old CRM history is kept in `D:\OSPanel\home\crm-legacy` (branches `main`, `feature/staff-assistant`, `feature/warehouse-pricing-assistant`; all three commits verified there) and on github.com/ismatovbotir/crm-one. The new platform work was not pushed there.
+
+#### Open items / next steps
+- The owner has to give the address of the new repository. Nothing is committed or pushed (commit only when the owner asks).
+- Earlier line "the platform is still uncommitted (HEAD is the old CRM)" is now out of date: HEAD has no commits at all.

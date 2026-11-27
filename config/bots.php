@@ -1,0 +1,220 @@
+<?php
+
+use App\Tools\Builtin\CreateLead;
+use App\Tools\Builtin\HandoffToHuman;
+use App\Tools\Builtin\SearchKnowledge;
+use App\Tools\Builtin\SendFile;
+
+/*
+|--------------------------------------------------------------------------
+| AI Bot Platform
+|--------------------------------------------------------------------------
+|
+| Models, limits and timeouts of the platform. Nothing here is specific to
+| one bot or one business: per-bot values (model, enabled tools, history
+| size) live in the `bots` table and fall back to the defaults below.
+|
+| Timing invariant (seconds), keep it true when changing numbers:
+|   llm.timeout  <  agent.total_budget  <  queue.worker_max_time
+|   agent.total_budget  <  agent.lock_seconds  <  recovery.stuck_after
+|
+*/
+
+return [
+
+    'timezone' => env('BOTS_TIMEZONE', 'Asia/Tashkent'),
+
+    'llm' => [
+        'default_driver' => env('BOTS_LLM_DRIVER', 'claude'),
+
+        'claude' => [
+            'api_key' => env('ANTHROPIC_API_KEY'),
+            'base_url' => env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
+            'version' => '2023-06-01',
+
+            'default_model' => env('BOTS_DEFAULT_MODEL', 'claude-haiku-5-5'),
+            'eval_model' => env('BOTS_EVAL_MODEL', 'claude-haiku-5-5'),
+
+            'max_tokens' => (int) env('BOTS_MAX_TOKENS', 1024),
+            'effort' => env('BOTS_EFFORT', 'low'),
+
+            'timeout' => (int) env('BOTS_LLM_TIMEOUT', 25),
+            'connect_timeout' => (int) env('BOTS_LLM_CONNECT_TIMEOUT', 5),
+
+            'retry' => [
+                'statuses' => [429, 529],
+                'times' => 1,
+                'delay_ms' => 2000,
+            ],
+
+            'prompt_caching' => (bool) env('BOTS_PROMPT_CACHING', true),
+
+            /*
+            | When a safety classifier declines a request, the API re-runs it
+            | on a fallback model inside the same call. Only the listed models
+            | accept the parameter; leave the list empty to switch it off.
+            */
+            'refusal_fallback' => [
+                'beta' => 'server-side-fallback-2026-07-01',
+                'models' => array_values(array_filter(explode(',', (string) env(
+                    'BOTS_REFUSAL_FALLBACK_MODELS',
+                    'claude-opus-5-5,claude-sonnet-5-5,claude-fable-5-2',
+                )))),
+            ],
+        ],
+    ],
+
+    'agent' => [
+        'max_steps' => (int) env('BOTS_AGENT_MAX_STEPS', 4),
+        'total_budget' => (int) env('BOTS_AGENT_TOTAL_BUDGET', 45),
+        'min_step_seconds' => (int) env('BOTS_AGENT_MIN_STEP_SECONDS', 5),
+        'lock_seconds' => (int) env('BOTS_AGENT_LOCK_SECONDS', 60),
+        'busy_message' => env('BOTS_BUSY_MESSAGE', 'Отвечу чуть позже.'),
+        'refusal_message' => env('BOTS_REFUSAL_MESSAGE', 'Извините, с этим вопросом я помочь не могу.'),
+        'platform_rules_path' => resource_path('prompts/platform_rules.md'),
+    ],
+
+    'memory' => [
+        'max_history' => (int) env('BOTS_MAX_HISTORY', 20),
+        // How many messages must slide out of the history window before they are folded into the summary.
+        'summarize_batch' => (int) env('BOTS_SUMMARIZE_BATCH', 10),
+    ],
+
+    'queue' => [
+        'worker_max_time' => (int) env('BOTS_WORKER_MAX_TIME', 50),
+        'tries' => (int) env('BOTS_JOB_TRIES', 2),
+    ],
+
+    'recovery' => [
+        'stuck_after' => (int) env('BOTS_STUCK_AFTER', 90),
+        'give_up_after' => (int) env('BOTS_GIVE_UP_AFTER', 900),
+    ],
+
+    'telegram' => [
+        'base_url' => env('TELEGRAM_BASE_URL', 'https://api.telegram.org'),
+        'timeout' => (int) env('TELEGRAM_TIMEOUT', 10),
+        'connect_timeout' => (int) env('TELEGRAM_CONNECT_TIMEOUT', 5),
+
+        /*
+        | Platform default for when a bot answers in a group chat. Each bot can
+        | override it in its own settings (bots.group_reply_mode):
+        |   mention_or_reply - only when mentioned or replied to (default)
+        |   always           - every message
+        */
+        'group_reply_mode' => env('TELEGRAM_GROUP_REPLY_MODE', 'mention_or_reply'),
+    ],
+
+    'knowledge' => [
+        // Sizes are in characters.
+        'chunk_size' => (int) env('BOTS_CHUNK_SIZE', 1200),
+        'chunk_overlap' => (int) env('BOTS_CHUNK_OVERLAP', 150),
+        'search_limit' => (int) env('BOTS_SEARCH_LIMIT', 5),
+    ],
+
+    'tools' => [
+        // Every tool the platform knows. A bot uses only those listed in its own enabled_tools.
+        'builtin' => [
+            SearchKnowledge::class,
+            CreateLead::class,
+            HandoffToHuman::class,
+            SendFile::class,
+        ],
+
+        // The same phone in the same conversation within this time is one request, not two.
+        'lead_dedupe_minutes' => (int) env('BOTS_LEAD_DEDUPE_MINUTES', 10),
+
+        // Labels of the message the operators' chat receives on a handoff.
+        'handoff_labels' => [
+            'title' => env('BOTS_HANDOFF_TITLE', 'Нужен оператор'),
+            'chat' => 'Чат',
+            'reason' => 'Причина',
+            'phone' => 'Телефон',
+            'summary' => 'Кратко',
+        ],
+    ],
+
+    'teaching' => [
+        // Examples of good answers a prompt may carry. Every example is sent with every message.
+        'max_examples' => (int) env('BOTS_MAX_EXAMPLES', 8),
+    ],
+
+    'eval' => [
+        // The checker model that judges the answers to the test questions.
+        // Start cheap; move up a model if it agrees with the teacher in fewer than agreement_min percent of verdicts.
+        'judge_model' => env('BOTS_JUDGE_MODEL', 'claude-haiku-5-5'),
+        'agreement_sample' => 20,
+        'agreement_min' => 90,
+
+        // Seconds for one answer of the bot and for one verdict of the checker.
+        'answer_budget' => (int) env('BOTS_EVAL_ANSWER_BUDGET', 30),
+        'judge_timeout' => (int) env('BOTS_EVAL_JUDGE_TIMEOUT', 20),
+
+        // A check runs in steps of this length; the scheduler serves them after customer messages.
+        'step_seconds' => (int) env('BOTS_EVAL_STEP_SECONDS', 20),
+        'queue' => 'eval',
+
+        // A run with no progress for stalled_after seconds is queued again; after give_up_after it is stopped.
+        'stalled_after' => (int) env('BOTS_EVAL_STALLED_AFTER', 180),
+        'give_up_after' => (int) env('BOTS_EVAL_GIVE_UP_AFTER', 1800),
+    ],
+
+    'vision' => [
+        'enabled' => (bool) env('BOTS_VISION_ENABLED', true),
+        // A photo is sent to the model base64-encoded, which adds a third to its size.
+        'max_bytes' => (int) env('BOTS_VISION_MAX_BYTES', 3_500_000),
+        // Photos shown to the model in one answer.
+        'max_images' => (int) env('BOTS_VISION_MAX_IMAGES', 3),
+    ],
+
+    /*
+    | Developer machine only: open /admin as this person without the login form.
+    | Ignored unless APP_ENV is "local" (see App\Http\Middleware\DevAutoLogin).
+    */
+    'admin' => [
+        'auto_login' => env('ADMIN_AUTO_LOGIN'),
+
+        // The first admin, created by `php artisan db:seed` (Database\Seeders\AdminSeeder).
+        'default' => [
+            'email' => env('ADMIN_EMAIL'),
+            'password' => env('ADMIN_PASSWORD'),
+            'name' => env('ADMIN_NAME', 'Admin'),
+        ],
+
+        // Languages of the panel, in the order of the menu. The default one is APP_LOCALE.
+        'locales' => ['uz' => "O'zbekcha", 'en' => 'English', 'ru' => 'Русский'],
+    ],
+
+    /*
+    | Tickets: one issue of a client inside a chat.
+    */
+    'cases' => [
+        // An open ticket with no new message for this many hours is closed by the scheduler.
+        'silence_hours' => (int) env('BOTS_CASE_SILENCE_HOURS', 24),
+        'topic_length' => 120,
+        // Minutes of quiet after an answer before the bot asks the client "is it solved?". 0 switches the question off.
+        'ask_solved_after_minutes' => (int) env('BOTS_CASE_ASK_SOLVED_MINUTES', 30),
+    ],
+
+    'voice' => [
+        // Platform default for turning voice messages into text. A bot and a single chat can override it.
+        'listen' => (bool) env('BOTS_VOICE_LISTEN', false),
+        // A language code (uz, ru, ...) or "auto".
+        'language' => env('BOTS_VOICE_LANGUAGE', 'auto'),
+        // Longer or larger recordings are not sent for transcription.
+        'max_seconds' => (int) env('BOTS_VOICE_MAX_SECONDS', 120),
+        'max_bytes' => (int) env('BOTS_VOICE_MAX_BYTES', 20 * 1024 * 1024),
+        // Seconds for one transcription. It is spent out of agent.total_budget, before the model is asked.
+        'timeout' => (int) env('BOTS_VOICE_TIMEOUT', 15),
+        'connect_timeout' => (int) env('BOTS_VOICE_CONNECT_TIMEOUT', 5),
+
+        'neuronai' => [
+            'api_key' => env('NEURONAI_API_KEY'),
+            'base_url' => env('NEURONAI_BASE_URL', 'https://my.neuronai.uz/api/v1'),
+        ],
+    ],
+
+    'scheduler' => [
+        'heartbeat_key' => 'platform:scheduler:last_run',
+    ],
+
+];
