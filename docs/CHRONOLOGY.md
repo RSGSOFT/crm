@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 05507e0 -->
+<!-- last-recorded-commit: 0333fdb -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -528,3 +528,17 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Nobody has opened the screens in a browser; no real Claude, NeuronAI or Telegram call was made.
 - "update" (Symfony advisories) and "test" still wait for the owner.
 - Conversation language per chat is only a note; public ticket page not built.
+
+### Done (later the same day)
+- Commit `0333fdb` "Tickets by subject (step 2): the agent sorts messages every minute", pushed to https://github.com/RSGSOFT/crm.git `main` (`05507e0..0333fdb`, 13 files), after the owner said "step 2" and then "commit". Before the commit: styles rebuilt, 246 tests passing on SQLite, staged files checked (no `.env`, SQLite file, `CLAUDE.md`, `.claude/` or key patterns). The previous edit of this file went into the same commit.
+- `App\Crm\TicketSorter` (tool `sort_messages`) and scheduled task `crm:sort-tickets` every minute, shown under Background tasks. With `bots.cases.auto_sort` on (`BOTS_TICKET_AUTO_SORT`, default on, off in `phpunit.xml`), a client's message in a client chat is saved with an empty ticket id and waits. Once a minute one Claude call per chat decides: continue an open ticket of that chat (description rewritten), new ticket (title, description, announced in the chat), or no ticket.
+- Rules: our own messages never open a ticket; they join at once only when the chat has exactly one open ticket and nothing is waiting. A chat is sorted after 30 seconds of quiet, at most 30 messages per call; if the model fails for 10 minutes, the simple rule files the messages. Messages written before an admin made a group a client chat are not sorted.
+- `TicketTracker` gained `attach()`, `placeSimply()`, `fileForSorter()`. New column `conversations.sorted_until_message_id` added to the original migration (server not installed yet).
+
+### Stages and docs (later the same day)
+- Still C1 (tickets, clients, chats). Step 2 of tickets by subject is done in code; learning mode (E1) is next.
+
+### Open items / next steps (later the same day)
+- No real Claude call was made for sorting, drafting or proposals; waits for the owner's "test".
+- Nobody has opened the screens in a browser; "update" (Symfony advisories) waits.
+- E1 (learning mode) needs the owner's go-ahead. Conversation language per chat (incl. Uzbek Cyrillic) is only a note; public ticket page not built.
