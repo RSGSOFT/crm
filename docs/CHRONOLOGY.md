@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 92d79df -->
+<!-- last-recorded-commit: 8f05ab9 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -558,3 +558,12 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Nobody has opened the screens in a browser.
 - "update" (Symfony advisories) waits for the owner; E1 (learning mode) needs the owner's go-ahead.
 - Conversation language per chat for the bot's fixed lines is only a note; public ticket page not built.
+
+### Done (night)
+- Security update, after the owner said "update" and then "commit". `composer audit` had reported five advisories in `symfony/http-kernel`, `symfony/routing` and `symfony/mailer`. Updated within 8.1: http-kernel and http-foundation 8.1.11 -> 8.1.13; routing 8.1.11 -> 8.1.12; mailer, mime and var-dumper 8.1.10 -> 8.1.12. `composer audit` is now clean. Only `composer.lock` changed; 246 tests passed; panel pages open on the local server.
+- Commit `8f05ab9` "Update Symfony packages to patched releases", pushed to https://github.com/RSGSOFT/crm.git `main` (`92d79df..8f05ab9`, 2 files: `composer.lock` and the previous edit of this file).
+
+### Open items / next steps (night)
+- The "update" item is closed.
+- Not verified: real Telegram bot and real voice check; nobody has opened the screens in a browser.
+- E1 (learning mode) needs the owner's go-ahead. Conversation language per chat is only a note; public ticket page not built.
