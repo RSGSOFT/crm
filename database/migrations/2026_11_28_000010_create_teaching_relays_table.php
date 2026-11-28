@@ -10,6 +10,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // The first run of this migration on MySQL stopped at an index name longer than 64 characters and left
+        // the empty table behind. It is removed here so the migration can run again from the start.
+        Schema::dropIfExists('teaching_relays');
+
         // A question the bot passed to the teachers, and the answer a teacher gave. Later this is what the bot learns from.
         Schema::create('teaching_relays', function (Blueprint $table): void {
             $table->id();
@@ -26,7 +30,8 @@ return new class extends Migration
             $table->timestamp('answered_at')->nullable();
             $table->timestamps();
 
-            $table->index(['bot_id', 'teaching_chat_id', 'teaching_message_id']);
+            // Named by hand: the generated name is 65 characters, MySQL allows 64.
+            $table->index(['bot_id', 'teaching_chat_id', 'teaching_message_id'], 'teaching_relays_question_index');
             $table->index(['conversation_id', 'answered_at']);
         });
     }
