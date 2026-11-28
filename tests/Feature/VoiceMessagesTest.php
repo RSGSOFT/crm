@@ -11,6 +11,7 @@ use App\Models\Bot;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
+use App\Speech\VoiceBacklog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -156,6 +157,14 @@ class VoiceMessagesTest extends TestCase
 
         $heard = Message::sole();
         $this->assertSame(MessageStatus::Skipped, $heard->status);
+        $this->assertSame('[voice message]', $heard->displayText(), 'The webhook itself sends nothing for transcription.');
+        $this->assertSame(0, $this->speechCalls());
+
+        // The scheduled task hears it within a minute, and only once.
+        $this->assertSame(1, app(VoiceBacklog::class)->hearWaiting());
+        $this->assertSame(0, app(VoiceBacklog::class)->hearWaiting());
+        $this->assertSame(1, $this->speechCalls());
+        $heard->refresh();
         $this->assertSame('[voice message]: Касса на втором этаже не включается', $heard->displayText());
         $this->assertSame([], $this->telegramTexts(), 'The bot was not addressed, so it stays silent.');
 
@@ -175,8 +184,66 @@ class VoiceMessagesTest extends TestCase
 
         $this->postUpdate($this->bot, $this->voiceUpdate(1, ['chat' => ['id' => -500, 'type' => 'group', 'title' => 'Store support']]));
 
+        $this->assertSame(0, app(VoiceBacklog::class)->hearWaiting());
         $this->assertSame(0, $this->speechCalls());
         $this->assertSame('[voice message]', Message::sole()->displayText());
+    }
+
+    public function test_the_scheduled_task_tries_a_failed_recording_again_a_few_times_and_then_gives_up(): void
+    {
+        config(['bots.voice.tries' => 3, 'bots.admin.telegram_chat_id' => '-777']);
+        Http::fake(['my.neuronai.uz/*' => Http::response(['error' => ['code' => 'service_unavailable']], 503)]);
+        $this->fakeProviders([$this->claudeText('Не расслышал, напишите текстом.')]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate(1));
+
+        $voice = Message::where('role', 'user')->sole();
+        $this->assertSame(MessageStatus::Answered, $voice->status, 'The answer did not wait for the recording.');
+        $this->assertSame(1, $voice->voiceBlocks()[0]['transcript_attempts']);
+
+        $this->assertSame(1, app(VoiceBacklog::class)->hearWaiting());
+        $this->assertSame(1, app(VoiceBacklog::class)->hearWaiting());
+        $this->assertSame(0, app(VoiceBacklog::class)->hearWaiting(), 'After three attempts the recording is left alone.');
+
+        $block = $voice->fresh()->voiceBlocks()[0];
+        $this->assertSame(3, $block['transcript_attempts']);
+        $this->assertStringContainsString('service_unavailable', $block['transcript_error']);
+        $this->assertSame(3, $this->speechCalls());
+
+        // The administrator gets the recording itself and the answer of the service, once.
+        $forwards = Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'forwardMessage'))->map(fn (array $pair): array => $pair[0]->data())->values();
+        $this->assertCount(1, $forwards);
+        $this->assertSame('-777', (string) $forwards[0]['chat_id']);
+        $this->assertSame((int) $voice->external_message_id, $forwards[0]['message_id']);
+        $this->assertSame((string) $voice->conversation->external_chat_id, (string) $forwards[0]['from_chat_id']);
+
+        $report = collect($this->telegramTexts())->last();
+        $this->assertStringContainsString('could not be turned into text after 3 attempts', $report);
+        $this->assertStringContainsString('service_unavailable', $report);
+        $this->assertTrue($block['transcript_reported']);
+    }
+
+    public function test_the_scheduled_task_leaves_final_failures_old_recordings_and_waiting_answers_alone(): void
+    {
+        config(['bots.voice.max_seconds' => 60]);
+        $this->fakeSpeech('Не должно быть вызвано');
+        $this->fakeProviders([$this->claudeText('Слишком длинное сообщение.')]);
+        $group = ['chat' => ['id' => -500, 'type' => 'group', 'title' => 'Store support']];
+
+        $this->postUpdate($this->bot, $this->voiceUpdate(1, ['voice' => ['duration' => 300]]));
+        $this->postUpdate($this->bot, $this->voiceUpdate(2, $group));
+        $this->postUpdate($this->bot, $this->voiceUpdate(3, $group));
+
+        [$old, $waiting] = Message::where('status', MessageStatus::Skipped)->orderBy('id')->get()->all();
+        $old->forceFill(['created_at' => now()->subDays(2)])->save();
+        $waiting->update(['status' => MessageStatus::Pending]);
+
+        $this->assertSame(0, app(VoiceBacklog::class)->hearWaiting());
+        $this->assertSame(0, $this->speechCalls());
+
+        config(['bots.voice.cron' => false]);
+        $waiting->update(['status' => MessageStatus::Skipped]);
+        $this->assertSame(0, app(VoiceBacklog::class)->hearWaiting(), 'The task can be switched off.');
     }
 
     public function test_the_bot_setting_is_saved_from_the_admin_form(): void

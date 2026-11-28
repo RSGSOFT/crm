@@ -115,6 +115,21 @@ class Message extends Model
             && ! array_key_exists('transcript_error', $block);
     }
 
+    /**
+     * A recording whose transcription failed for a passing reason (the service did not answer) and may be tried again.
+     *
+     * @param  array<string, mixed>  $block
+     */
+    public static function isRetryableVoice(array $block): bool
+    {
+        return ($block['type'] ?? null) === 'voice'
+            && filled($block['file_id'] ?? null)
+            && ! array_key_exists('transcript', $block)
+            && array_key_exists('transcript_error', $block)
+            && isset($block['transcript_attempts'])
+            && (int) $block['transcript_attempts'] < (int) config('bots.voice.tries');
+    }
+
     public function needsTranscript(): bool
     {
         foreach ($this->content ?? [] as $block) {

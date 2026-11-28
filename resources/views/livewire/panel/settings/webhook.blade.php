@@ -1,4 +1,4 @@
-<div class="max-w-4xl space-y-6">
+<div class="space-y-6">
     @if ($notice)
         <x-ui.notice :kind="$notice['kind'] === 'success' ? 'success' : 'danger'">{{ $notice['text'] }}</x-ui.notice>
     @endif

@@ -1,4 +1,4 @@
-<form wire:submit="save" class="max-w-4xl space-y-6">
+<form wire:submit="save" class="space-y-6">
     @php
         $groupHint = __('"Every message" also needs privacy mode switched off for the bot in @BotFather.');
     @endphp

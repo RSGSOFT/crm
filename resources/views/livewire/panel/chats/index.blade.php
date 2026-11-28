@@ -3,6 +3,13 @@
         <x-ui.notice>{{ $notice }}</x-ui.notice>
     @endif
 
+    @if ($newGroups > 0)
+        <x-ui.notice kind="warning">
+            {{ trans_choice('{1} :count new group waits for you: say what it is for. Until then no tickets open in it.|[2,*] :count new groups wait for you: say what each is for. Until then no tickets open in them.', $newGroups, ['count' => $newGroups]) }}
+            <x-ui.button size="sm" class="ml-2" wire:click="$set('purpose', 'new')">{{ __('Show them') }}</x-ui.button>
+        </x-ui.notice>
+    @endif
+
     <x-ui.card :title="__('Voice messages into text')"
                :description="__('Each recording is sent to NeuronAI and costs 1 so\'m per second. The audio itself is never stored, only the text. The setting below is for all chats; every chat in the table can have its own.')">
         <div class="space-y-4">
@@ -112,7 +119,13 @@
                     @endif
                 </x-ui.table.td>
                 <x-ui.table.td>{{ $chat->isGroup() ? __('Group') : __('Private') }}</x-ui.table.td>
-                <x-ui.table.td>{{ $chat->purpose->label() }}</x-ui.table.td>
+                <x-ui.table.td>
+                    @if ($chat->purpose === \App\Enums\ChatPurpose::New)
+                        <x-ui.badge color="warning">{{ $chat->purpose->label() }}</x-ui.badge>
+                    @else
+                        {{ $chat->purpose->label() }}
+                    @endif
+                </x-ui.table.td>
                 <x-ui.table.td>
                     {{ $chat->company?->name ?? __('not linked') }}
                     @if ($chat->location)
@@ -161,6 +174,13 @@
                                     </x-ui.select>
                                 </x-ui.field>
 
+                                @if ($editCompany === '')
+                                    <x-ui.field :label="__('Not in the list? New client name')" for="chat-new-client-{{ $chat->id }}" :error="$errors->first('editClientName')">
+                                        <x-ui.input id="chat-new-client-{{ $chat->id }}" :block="false" class="w-64" wire:model="editClientName" wire:keydown.enter="createClient" />
+                                    </x-ui.field>
+                                    <x-ui.button wire:click="createClient">{{ __('Create client') }}</x-ui.button>
+                                @endif
+
                                 @if ($locations !== [])
                                     <x-ui.field :label="__('Location')" for="chat-location-{{ $chat->id }}">
                                         <x-ui.select id="chat-location-{{ $chat->id }}" :block="false" wire:model="editLocation">
@@ -184,7 +204,10 @@
                             <x-ui.button variant="primary" wire:click="save">{{ __('Save') }}</x-ui.button>
                             <x-ui.button wire:click="cancel">{{ __('Cancel') }}</x-ui.button>
                         </div>
-                        <p class="mt-3 text-xs text-muted">{{ __('Tickets open only in client chats.') }} {{ __('One chat belongs to one company. People who write in it are counted as its employees.') }}</p>
+                        @if ($suggested !== '')
+                            <x-ui.notice kind="info" class="mt-3">{{ __('The client ":name" is suggested from the name of the group. Check it and press Save, or choose another.', ['name' => $suggested]) }}</x-ui.notice>
+                        @endif
+                        <p class="mt-3 text-xs text-muted">{{ __('Tickets open only in client chats.') }} {{ __('One chat belongs to one client. INN, legal name and description of a new client are filled in on the Clients page.') }}</p>
                     </td>
                 </x-ui.table.row>
             @endif

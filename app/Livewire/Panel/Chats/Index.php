@@ -60,6 +60,12 @@ class Index extends Component
 
     public string $editLocation = '';
 
+    /** Name of the client proposed from the group's name; the admin confirms by saving. */
+    public string $suggested = '';
+
+    /** Name for a client created right from the chat. */
+    public string $editClientName = '';
+
     public ?string $notice = null;
 
     public function updated(string $property): void
@@ -70,6 +76,7 @@ class Index extends Component
 
         if ($property === 'editCompany') {
             $this->editLocation = '';
+            $this->suggested = '';
         }
     }
 
@@ -166,12 +173,55 @@ class Index extends Component
         $this->editPurpose = $chat->purpose->value;
         $this->editCompany = (string) ($chat->company_id ?? '');
         $this->editLocation = (string) ($chat->company_location_id ?? '');
+        $this->editClientName = trim((string) $chat->title);
+        $this->resetErrorBag('editClientName');
         $this->editTags = $chat->tags()->pluck('tags.id')->map(fn ($id): string => (string) $id)->all();
+        $this->suggested = '';
+
+        // "Korzinka Sergeli" most likely belongs to the client "Korzinka": offer it, the admin decides.
+        if ($chat->company_id === null && $chat->isGroup() && in_array($chat->purpose, [ChatPurpose::New, ChatPurpose::Client], true)) {
+            $title = mb_strtolower($this->editClientName);
+            $matches = array_filter($this->companies($chat->workspace_id), fn (string $name): bool => trim($name) !== '' && str_starts_with($title, mb_strtolower(trim($name))));
+
+            if ($matches !== []) {
+                uasort($matches, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+                $this->editCompany = (string) array_key_first($matches);
+                $this->editPurpose = ChatPurpose::Client->value;
+                $this->suggested = (string) reset($matches);
+            }
+        }
     }
 
     public function cancel(): void
     {
         $this->editing = null;
+        $this->suggested = '';
+    }
+
+    /**
+     * Creates the client for the chat being edited and selects it. A client with the same name is reused.
+     */
+    public function createClient(): void
+    {
+        $chat = $this->chat((int) $this->editing);
+        $name = trim((string) preg_replace('/\s+/u', ' ', $this->editClientName));
+
+        $this->resetErrorBag('editClientName');
+
+        if ($name === '' || mb_strlen($name) > 255) {
+            $this->addError('editClientName', __('A client needs a name of at most 255 characters.'));
+
+            return;
+        }
+
+        [$company, $created] = app(Clients::class)->findOrCreate($chat->workspace_id, $name);
+
+        $this->editPurpose = ChatPurpose::Client->value;
+        $this->editCompany = (string) $company->id;
+        $this->editLocation = '';
+        $this->notice = $created
+            ? __('Client created and selected. Press Save to link it to this chat.')
+            : __('A client with this name already exists. It is selected. Press Save to link it to this chat.');
     }
 
     public function save(): void
@@ -202,6 +252,7 @@ class Index extends Component
         $chat->cases()->where('status', CaseStatus::Open)->update(['company_id' => $companyId, 'company_location_id' => $locationId]);
 
         $this->editing = null;
+        $this->suggested = '';
         $this->notice = __('Saved');
     }
 
@@ -225,6 +276,7 @@ class Index extends Component
             'speechReady' => $speech->isConfigured(),
             'platformListens' => (bool) config('bots.voice.listen'),
             'purposes' => ChatPurpose::options(),
+            'newGroups' => WorkspaceScope::apply(Conversation::query())->where('source', ConversationSource::Live)->where('purpose', ChatPurpose::New)->count(),
             'tags' => WorkspaceScope::apply(Tag::query())->withCount('conversations')->orderBy('name')->get(),
             'canManageTags' => WorkspaceScope::teachableWorkspaces() !== [],
             'companies' => $editingChat === null ? [] : $this->companies($editingChat->workspace_id),

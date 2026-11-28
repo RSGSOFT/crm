@@ -1,4 +1,4 @@
-<form wire:submit="save" class="max-w-4xl space-y-6">
+<form wire:submit="save" class="space-y-6">
     <x-ui.page-header :title="$company?->name ?? __('New client')" :back="route('panel.clients.index')" :back-label="__('All clients')" />
 
     {{-- Company: more fields about the company itself (tax number, legal name, description) are added to this section. --}}

@@ -1,4 +1,4 @@
-<form wire:submit="save" class="max-w-4xl space-y-6">
+<form wire:submit="save" class="space-y-6">
     @php
         $titleHint = __('How this question is called in the results, for example "Delivery to Samarkand".');
         $criteriaHint = __('What the answer must say and must not say. The checker model judges by these lines, so be exact: "names the price 120 000 sum", "does not promise a date".');

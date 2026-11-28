@@ -28,6 +28,8 @@ return new class extends Migration
             $table->foreignId('company_location_id')->nullable()->constrained()->nullOnDelete();
             // Turn voice messages of this chat into text. Null = the bot's setting.
             $table->boolean('listen_voice')->nullable();
+            // "Start ticket" was pressed on this message: everything before it is already sorted into tickets by a person.
+            $table->unsignedBigInteger('tickets_from_message_id')->nullable();
             $table->text('summary')->nullable();
             $table->unsignedBigInteger('summarized_until_message_id')->nullable();
             $table->timestamp('last_message_at')->nullable();

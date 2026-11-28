@@ -1,4 +1,4 @@
-<div class="max-w-4xl space-y-6">
+<div class="space-y-6">
     <x-ui.page-header :title="__('Test chat').': '.$bot->name"
                       :subtitle="__('Nothing here reaches Telegram or customers. Requests, handoffs and files are only shown, not really done.')"
                       :back="route('panel.bots.teach', ['bot' => $bot->uuid])" :back-label="__('Back to Teach')" />

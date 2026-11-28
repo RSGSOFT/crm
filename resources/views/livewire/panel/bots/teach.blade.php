@@ -1,4 +1,4 @@
-<div class="max-w-4xl space-y-6">
+<div class="space-y-6">
     @php
         $promptHint = __('Who the bot is, how it talks, what it must and must not do. Customers see changes only after "Make live".');
         $publishConfirm = __('The draft instructions and every edited knowledge document go live together. You can undo this with "Undo release".');

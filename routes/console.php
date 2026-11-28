@@ -3,6 +3,7 @@
 use App\Crm\SolvedQuestion;
 use App\Crm\TicketTracker;
 use App\Evals\EvalRunner;
+use App\Speech\VoiceBacklog;
 use App\Support\Platform\TaskMonitor;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -39,6 +40,14 @@ Schedule::call(fn () => TaskMonitor::run('bots:queue', function (): void {
         '--tries' => 1,
     ]);
 }))->everyMinute()->name('bots:queue')->withoutOverlapping(5);
+
+/*
+| Voice messages nobody is waiting on (group talk kept as context) become text
+| here, and failed transcriptions are tried again.
+*/
+Schedule::call(fn () => TaskMonitor::run('voice:transcribe', function (): void {
+    app(VoiceBacklog::class)->hearWaiting();
+}))->everyMinute()->name('voice:transcribe')->withoutOverlapping(5);
 
 Schedule::call(fn () => TaskMonitor::run('crm:ask-if-solved', function (): void {
     app(SolvedQuestion::class)->askWhereQuiet();

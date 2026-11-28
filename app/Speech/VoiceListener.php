@@ -33,10 +33,13 @@ final class VoiceListener
 
     /**
      * @param  float  $secondsAllowed  time this call may take in total
+     * @param  bool  $retry  also try again the recordings whose transcription failed for a passing reason
      */
-    public function hear(Bot $bot, Conversation $conversation, Message $message, float $secondsAllowed): void
+    public function hear(Bot $bot, Conversation $conversation, Message $message, float $secondsAllowed, bool $retry = false): void
     {
-        if (! $message->needsTranscript() || ! $this->listensTo($conversation)) {
+        $waiting = fn (array $block): bool => Message::isUnheardVoice($block) || ($retry && Message::isRetryableVoice($block));
+
+        if (! $this->listensTo($conversation) || ! collect($message->content ?? [])->contains($waiting)) {
             return;
         }
 
@@ -44,7 +47,7 @@ final class VoiceListener
         $content = $message->content ?? [];
 
         foreach ($content as $index => $block) {
-            if (! Message::isUnheardVoice($block)) {
+            if (! $waiting($block)) {
                 continue;
             }
 
@@ -55,6 +58,7 @@ final class VoiceListener
                 break;
             }
 
+            unset($block['transcript_error']);
             $content[$index] = $this->heard($bot, $block, min($left, (int) config('bots.voice.timeout')));
         }
 
@@ -88,7 +92,8 @@ final class VoiceListener
         } catch (Throwable $exception) {
             report($exception);
 
-            return $block + ['transcript_error' => mb_substr($exception->getMessage(), 0, 200)];
+            // A passing failure: counted, so the scheduled task may try this recording again a few times.
+            return ['transcript_error' => mb_substr($exception->getMessage(), 0, 200), 'transcript_attempts' => (int) ($block['transcript_attempts'] ?? 0) + 1] + $block;
         }
 
         if ($transcript->text === '') {

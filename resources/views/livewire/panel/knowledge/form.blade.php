@@ -1,4 +1,4 @@
-<form wire:submit="save" class="max-w-4xl space-y-6">
+<form wire:submit="save" class="space-y-6">
     @php
         $textHint = __('Plain text. Separate topics with an empty line. Do not put prices or stock here if they change often. The bot uses this text only after "Make live" on the bot\'s Teach page.');
         $titleHint = __('A short name of the topic, for example "Delivery" or "Warranty". The bot also searches by it.');

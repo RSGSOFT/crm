@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 18089ab -->
+<!-- last-recorded-commit: 1841b7a -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -489,3 +489,14 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Not verified: nobody has seen any screen in a browser; nothing run on MySQL/MariaDB or with a real Telegram bot; the Uzbek and Russian wordings were written by the AI and not reviewed by a native speaker. `composer audit` still reports advisories in Symfony packages (not updated; owner asked earlier).
 - Waiting on the owner: commit of this work; what the public ticket link should show; reports split by tag; question 8 (product name, agent names, management group, report time).
 - Next planned after the panel: E1 learning mode (bot records and does not answer; private messages relayed through a teaching group).
+
+### Later the same day: commit `1841b7a` pushed; panel move finished
+
+#### Done
+- The owner said "commit". `1841b7a` "Finish the Livewire + Tailwind panel; remove Filament; one design code" was made on `main` and pushed to https://github.com/RSGSOFT/crm.git (`18089ab..1841b7a`). 168 files: 76 added, 37 deleted, 53 modified, 2 renamed. All the work listed as uncommitted in the entry above is now in this commit.
+- Contents: one design code (tokens in `resources/css/app.css`, components in `resources/views/components/ui`, `docs/DESIGN.md`); every screen in `/panel` (bots with settings, teach and test chat; knowledge; test questions; checks; files; clients; contacts); Filament removed and `/admin` addresses redirect to `/panel`; the conversation page `/panel/chats/{id}` back in the menu; contacts no longer belong to a client (the client comes from the chat); a Telegram group creates its client from the group name, with INN, legal name and description filled in later; `public/build` rebuilt.
+- Before the commit: `php artisan view:clear`, `npm run build`, full suite 230 tests passing on SQLite. The staged files were checked: no `.env`, no SQLite file, no `CLAUDE.md`, no `.claude/`, no key or token patterns.
+
+#### Open items / next steps
+- Not verified: nobody has opened any screen in a browser; nothing has run on MySQL/MariaDB or on the server; no real Telegram bot; no real NeuronAI call.
+- Waiting for the owner's word: "update" (Symfony security advisories from `composer audit`), "test" (one real NeuronAI call), what the public ticket page shows to a client, and the go-ahead for E1 (learning mode), the next planned part.

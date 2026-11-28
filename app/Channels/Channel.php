@@ -40,6 +40,13 @@ interface Channel
     public function send(Bot $bot, OutgoingMessage $message): SentMessage;
 
     /**
+     * Passes a message of one chat on to another chat as it is (a recording, a photo), without downloading it.
+     *
+     * @throws ChannelException
+     */
+    public function forward(Bot $bot, string $fromChatId, string $messageId, string $toChatId): void;
+
+    /**
      * Best effort: must not throw.
      */
     public function sendTyping(Bot $bot, string $chatId): void;

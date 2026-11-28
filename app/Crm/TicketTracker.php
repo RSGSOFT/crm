@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Crm;
 
+use App\Crm\Exceptions\TicketNeedsClientMessage;
 use App\Enums\CaseStatus;
-use App\Enums\ContactKind;
 use App\Enums\MessageRole;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationCase;
 use App\Models\Message;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
  *
  * A ticket opens when a client writes and the chat has no open ticket. Answers
  * of our employees and of the bot join the open ticket. No model is called here.
+ * A person can also start a ticket by hand from chosen messages (openFrom).
  */
 final class TicketTracker
 {
@@ -27,7 +29,9 @@ final class TicketTracker
 
     public const CLOSED_BY_SILENCE = 'silence';
 
-    public function __construct(private readonly Clients $clients) {}
+    public const TITLE_LENGTH = 255;
+
+    public const DESCRIPTION_LENGTH = 5000;
 
     /**
      * Called just before a message is saved: sets its ticket.
@@ -45,9 +49,6 @@ final class TicketTracker
             if ($conversation === null || $conversation->isSandbox()) {
                 return;
             }
-
-            // A new group gets a client named after it (or is recognised as our operators' group).
-            $this->clients->forGroup($conversation);
 
             if (! $conversation->isClientChat()) {
                 return;
@@ -70,7 +71,6 @@ final class TicketTracker
                         $ticket->assigned_contact_id ??= $contact->id;
                     }
                 } else {
-                    $this->markAsClientSide($contact);
                     $ticket ??= $this->open($conversation, $contact, $message);
                 }
             }
@@ -82,6 +82,96 @@ final class TicketTracker
             $ticket->last_message_at = $now;
             $ticket->save();
             $message->case_id = $ticket->id;
+        });
+    }
+
+    /**
+     * A ticket a person starts by hand from chosen messages of a client chat.
+     * The messages move into it; an open ticket left with no messages is removed.
+     *
+     * @param  Collection<int, Message>  $messages  messages of this chat, with the contact loaded
+     *
+     * @throws TicketNeedsClientMessage
+     */
+    public function openFrom(Conversation $conversation, Collection $messages, string $title, ?string $description = null): ConversationCase
+    {
+        $messages = $messages->where('conversation_id', $conversation->id)->sortBy('id')->values();
+        $isOurs = fn (Message $message): bool => $message->role === MessageRole::Assistant || (bool) $message->contact?->isStaff();
+
+        // Our own words are never the reason for a ticket: it starts at the first message of the client.
+        $first = $messages->first(fn (Message $message): bool => ! $isOurs($message));
+
+        if ($first === null || $conversation->isSandbox() || ! $conversation->isClientChat()) {
+            throw new TicketNeedsClientMessage('A ticket starts from a message of the client in a client chat.');
+        }
+
+        $answers = $messages->filter(fn (Message $message): bool => $message->id > $first->id && $isOurs($message));
+        $staffAnswer = $answers->first(fn (Message $message): bool => $message->role !== MessageRole::Assistant);
+
+        return DB::transaction(function () use ($conversation, $messages, $first, $answers, $staffAnswer, $title, $description): ConversationCase {
+            $ticket = ConversationCase::create([
+                'workspace_id' => $conversation->workspace_id,
+                'bot_id' => $conversation->bot_id,
+                'conversation_id' => $conversation->id,
+                'opened_by_contact_id' => $first->contact_id,
+                'company_id' => $conversation->company_id,
+                'company_location_id' => $conversation->company_location_id,
+                'assigned_contact_id' => $staffAnswer?->contact_id,
+                'status' => CaseStatus::Open,
+                'topic' => mb_substr($title, 0, self::TITLE_LENGTH),
+                'summary' => filled($description) ? mb_substr((string) $description, 0, self::DESCRIPTION_LENGTH) : null,
+                'started_at' => $first->created_at ?? now(),
+                'first_reply_at' => $answers->first()?->created_at,
+                'first_staff_reply_at' => $staffAnswer?->created_at,
+                'last_message_at' => $messages->last()->created_at ?? now(),
+            ]);
+
+            $left = $messages->pluck('case_id')->filter()->unique()->values();
+
+            Message::whereIn('id', $messages->pluck('id'))->update(['case_id' => $ticket->id]);
+
+            ConversationCase::whereIn('id', $left)->where('status', CaseStatus::Open)->whereDoesntHave('messages')->delete();
+
+            return $ticket;
+        });
+    }
+
+    /**
+     * Two open tickets that may become one: only tickets of the same chat (the same chat_id).
+     */
+    public function canMerge(ConversationCase $into, ConversationCase $other): bool
+    {
+        return $into->id !== $other->id && $into->isOpen() && $other->isOpen()
+            && $into->workspace_id === $other->workspace_id
+            && $into->conversation_id === $other->conversation_id;
+    }
+
+    /**
+     * Joins the other ticket into this one: its messages move over, the earliest times win, and it is removed.
+     */
+    public function merge(ConversationCase $into, ConversationCase $other): void
+    {
+        if (! $this->canMerge($into, $other)) {
+            return;
+        }
+
+        DB::transaction(function () use ($into, $other): void {
+            $earliest = fn (mixed $a, mixed $b): mixed => $a === null ? $b : ($b === null ? $a : min($a, $b));
+
+            Message::where('case_id', $other->id)->update(['case_id' => $into->id]);
+
+            $into->update([
+                'started_at' => $earliest($into->started_at, $other->started_at),
+                'opened_by_contact_id' => $other->started_at < $into->started_at ? $other->opened_by_contact_id : $into->opened_by_contact_id,
+                'first_reply_at' => $earliest($into->first_reply_at, $other->first_reply_at),
+                'first_staff_reply_at' => $earliest($into->first_staff_reply_at, $other->first_staff_reply_at),
+                'assigned_contact_id' => $into->assigned_contact_id ?? $other->assigned_contact_id,
+                'last_message_at' => max($into->last_message_at, $other->last_message_at),
+                'solved_asked_at' => $into->solved_asked_at ?? $other->solved_asked_at,
+                'summary' => mb_substr(implode("\n\n", array_unique(array_filter([trim((string) $into->summary), trim((string) $other->summary)]))), 0, self::DESCRIPTION_LENGTH) ?: null,
+            ]);
+
+            $other->delete();
         });
     }
 
@@ -156,16 +246,5 @@ final class TicketTracker
             'topic' => $topic === '' ? null : $topic,
             'started_at' => now(),
         ]);
-    }
-
-    /**
-     * A person who is not ours and writes in a client chat is a client's employee, until an admin says otherwise.
-     * People are not tied to one client: the same person may write in the groups of several.
-     */
-    private function markAsClientSide(?Contact $contact): void
-    {
-        if ($contact !== null && $contact->kind === ContactKind::Unknown) {
-            $contact->update(['kind' => ContactKind::Client]);
-        }
     }
 }

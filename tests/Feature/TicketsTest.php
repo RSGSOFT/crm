@@ -44,6 +44,7 @@ class TicketsTest extends TestCase
         parent::setUp();
 
         $this->bot = Bot::factory()->withPublishedPrompt()->create(['username' => 'test_bot']);
+        $this->clientGroup();
         $this->fakeProviders([$this->claudeText('Проверьте ленту.'), $this->claudeText('Да.')]);
     }
 
@@ -89,13 +90,11 @@ class TicketsTest extends TestCase
         $this->assertSame($ticket->id, Message::where('role', 'assistant')->sole()->case_id);
     }
 
-    public function test_the_client_comes_from_the_group_and_people_in_it_become_its_employees(): void
+    public function test_the_client_comes_from_the_group_and_people_in_it_get_no_type(): void
     {
         $company = $this->company();
         $location = $company->locations()->create(['workspace_id' => $company->workspace_id, 'name' => 'Chilonzor']);
-        Conversation::factory()->group()->create([
-            'bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'company_id' => $company->id, 'company_location_id' => $location->id,
-        ]);
+        Conversation::where('external_chat_id', '-500')->update(['company_id' => $company->id, 'company_location_id' => $location->id]);
 
         $this->postUpdate($this->bot, $this->telegramUpdate('Весы не включаются', 1, self::GROUP));
 
@@ -103,14 +102,14 @@ class TicketsTest extends TestCase
         $this->assertSame($company->id, $ticket->company_id);
         $this->assertSame($location->id, $ticket->company_location_id);
 
-        $this->assertSame(ContactKind::Client, Contact::where('external_id', '777')->sole()->kind, 'A stranger writing in a client chat is a client employee until an admin says otherwise.');
+        $this->assertSame(ContactKind::Unknown, Contact::where('external_id', '777')->sole()->kind, 'A new person has no type until an admin sets one.');
     }
 
     public function test_one_client_has_several_groups_and_one_person_writes_in_groups_of_different_clients(): void
     {
         $korzinka = $this->company();
         $makro = Company::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'Makro']);
-        Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'company_id' => $korzinka->id]);
+        Conversation::where('external_chat_id', '-500')->update(['company_id' => $korzinka->id]);
         Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-501', 'company_id' => $korzinka->id]);
         Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-600', 'company_id' => $makro->id]);
 
@@ -125,49 +124,86 @@ class TicketsTest extends TestCase
 
         $person = Contact::where('external_id', '777')->sole();
         $this->assertSame(1, Contact::count(), 'The same Telegram user is one contact in every group.');
-        $this->assertSame(ContactKind::Client, $person->kind, 'The person is tied to no single client.');
+        $this->assertSame(ContactKind::Unknown, $person->kind, 'Writing in client groups gives the person no type.');
     }
 
-    public function test_a_new_group_gets_a_client_named_after_it_and_a_private_chat_gets_none(): void
+    public function test_a_new_group_waits_for_the_admin_who_creates_its_client_on_the_chats_page(): void
     {
-        $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 1, self::GROUP));
-        $this->postUpdate($this->bot, $this->telegramUpdate('И весы тоже', 2, self::GROUP));
-        $this->postUpdate($this->bot, $this->telegramUpdate('Нужен мастер', 3));
+        $makro = ['chat' => ['id' => -700, 'type' => 'group', 'title' => 'Makro Chilonzor']];
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 1, $makro));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Нужен мастер', 2));
+
+        $chat = Conversation::where('external_chat_id', '-700')->sole();
+        $this->assertSame(ChatPurpose::New, $chat->purpose);
+        $this->assertSame(1, $chat->messages()->count(), 'The message is recorded.');
+        $this->assertSame(0, Company::count(), 'Nobody creates a client but the admin.');
+        $this->assertNull(ConversationCase::sole()->company_id, 'Only the private chat opened a ticket, and it has no client.');
+
+        $this->actingAs($this->member('ceo'));
+        Livewire::test(ChatIndex::class)->call('edit', $chat->id)->assertForbidden();
+
+        $this->actingAs($this->member('admin'));
+        $this->get('/panel/chats')->assertOk()->assertSee('1 new group waits for you')->assertSee('New, not sorted')->assertSee('Makro Chilonzor');
+
+        Livewire::test(ChatIndex::class)
+            ->call('edit', $chat->id)
+            ->assertSet('editClientName', 'Makro Chilonzor')
+            ->set('editClientName', '   ')
+            ->call('createClient')
+            ->assertHasErrors('editClientName')
+            ->set('editClientName', 'Makro')
+            ->call('createClient')
+            ->assertHasNoErrors()
+            ->assertSet('editPurpose', 'client')
+            ->call('save')
+            ->assertHasNoErrors();
 
         $client = Company::sole();
-        $this->assertSame('Korzinka support', $client->name);
-        $this->assertTrue($client->auto_created);
+        $this->assertSame('Makro', $client->name);
+        $this->assertFalse($client->auto_created);
         $this->assertSame($this->bot->workspace_id, $client->workspace_id);
-        $this->assertSame($client->id, Conversation::where('external_chat_id', '-500')->sole()->company_id);
-        $this->assertSame($client->id, ConversationCase::where('topic', 'Касса зависла')->sole()->company_id);
-        $this->assertNull(ConversationCase::where('topic', 'Нужен мастер')->sole()->company_id, 'A private chat has no client until an admin links one.');
+        $this->assertSame(ChatPurpose::Client, $chat->fresh()->purpose);
+        $this->assertSame($client->id, $chat->fresh()->company_id);
 
-        // A second group with the same name joins the same client instead of making a twin.
-        $this->postUpdate($this->bot, $this->telegramUpdate('Сканер', 4, ['chat' => ['id' => -501, 'type' => 'group', 'title' => 'korzinka SUPPORT'], 'from' => ['id' => 900]]));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Весы не включаются', 3, $makro));
+        $this->assertSame($client->id, ConversationCase::where('topic', 'Весы не включаются')->sole()->company_id, 'Tickets start once the chat is sorted.');
+
+        // A second group of the same client: the same name gives the same client, not a twin.
+        $this->postUpdate($this->bot, $this->telegramUpdate('Сканер', 4, ['chat' => ['id' => -701, 'type' => 'group', 'title' => 'Makro Sergeli']]));
+        $second = Conversation::where('external_chat_id', '-701')->sole();
+
+        Livewire::test(ChatIndex::class)->call('edit', $second->id)->set('editClientName', 'MAKRO')->call('createClient')->call('save')->assertHasNoErrors();
+
         $this->assertSame(1, Company::count());
+        $this->assertSame($client->id, $second->fresh()->company_id);
+        $this->get('/panel/chats')->assertDontSee('new group waits for you')->assertDontSee('new groups wait for you');
     }
 
-    public function test_our_operators_group_never_becomes_a_client_and_an_unused_automatic_client_is_dropped(): void
+    public function test_our_operators_group_is_recognised_and_other_own_groups_are_marked_by_the_admin(): void
     {
         $this->bot->update(['handoff_chat_id' => '-900']);
         $this->postUpdate($this->bot, $this->telegramUpdate('Кто возьмёт Korzinka?', 1, ['chat' => ['id' => -900, 'type' => 'group', 'title' => 'RSG operators']]));
 
-        $this->assertSame(0, Company::count());
-        $this->assertSame(ChatPurpose::Operators, Conversation::sole()->purpose);
-        $this->assertSame(0, ConversationCase::count());
+        $this->assertSame(ChatPurpose::Operators, Conversation::where('external_chat_id', '-900')->sole()->purpose);
 
-        // A management group the system could not know about: the admin marks it, and the client made for it goes away.
+        // A management group the system cannot know about: it waits, and the admin marks it.
         $this->postUpdate($this->bot, $this->telegramUpdate('Где отчёт?', 2, ['chat' => ['id' => -901, 'type' => 'group', 'title' => 'RSG rahbariyat']]));
         $chat = Conversation::where('external_chat_id', '-901')->sole();
-        $this->assertSame('RSG rahbariyat', Company::sole()->name);
-        app(TicketTracker::class)->close(ConversationCase::sole());
-        ConversationCase::query()->delete();
+
+        $this->assertSame(ChatPurpose::New, $chat->purpose);
+        $this->assertSame(0, Company::count());
+        $this->assertSame(0, ConversationCase::count());
+
+        // A client an older version made by itself from the group's name goes away when the chat stops using it.
+        $automatic = Company::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'RSG rahbariyat', 'auto_created' => true]);
+        $chat->update(['purpose' => ChatPurpose::Client, 'company_id' => $automatic->id]);
 
         $this->actingAs($this->member('admin'));
         Livewire::test(ChatIndex::class)->call('edit', $chat->id)->set('editPurpose', 'management')->call('save')->assertHasNoErrors();
 
         $this->assertSame(0, Company::count());
         $this->assertSame(ChatPurpose::Management, $chat->fresh()->purpose);
+        $this->assertNull($chat->fresh()->company_id);
     }
 
     public function test_everyone_in_the_workspace_reads_a_conversation_with_sender_ids_and_ticket_links(): void
@@ -200,7 +236,7 @@ class TicketsTest extends TestCase
 
     public function test_no_ticket_opens_in_our_own_groups_or_in_test_chats(): void
     {
-        Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'purpose' => ChatPurpose::Management]);
+        Conversation::where('external_chat_id', '-500')->update(['purpose' => ChatPurpose::Management]);
 
         $this->postUpdate($this->bot, $this->telegramUpdate('Где отчёт за неделю?', 1, self::GROUP));
 
@@ -226,6 +262,7 @@ class TicketsTest extends TestCase
         config(['bots.cases.silence_hours' => 24]);
         $this->postUpdate($this->bot, $this->telegramUpdate('Вопрос с ответом'));
         $this->postUpdate($this->bot, $this->telegramUpdate('Вопрос без ответа', 2, self::GROUP));
+        $this->clientGroup(-600, 'Fresh');
         $this->postUpdate($this->bot, $this->telegramUpdate('Свежий вопрос', 3, ['chat' => ['id' => -600, 'type' => 'group', 'title' => 'Fresh'], 'from' => ['id' => 900]]));
 
         ConversationCase::where('topic', '!=', 'Свежий вопрос')->update(['last_message_at' => now()->subHours(25)]);
@@ -416,6 +453,7 @@ class TicketsTest extends TestCase
 
     public function test_an_admin_adds_tags_puts_several_on_one_chat_and_filters_chats_and_tickets_by_them(): void
     {
+        $this->clientGroup(-600, 'Makro support');
         $this->postUpdate($this->bot, $this->telegramUpdate('Нужно 20 сканеров', 1, self::GROUP));
         $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 2, ['chat' => ['id' => -600, 'type' => 'group', 'title' => 'Makro support']]));
         $chat = Conversation::where('external_chat_id', '-500')->sole();
@@ -470,7 +508,7 @@ class TicketsTest extends TestCase
 
         Livewire::test(ContactIndex::class)
             ->call('edit', $contact->id)
-            ->assertSet('editKind', 'client')
+            ->assertSet('editKind', 'unknown')
             ->set('editKind', 'staff')
             ->call('save')
             ->assertHasNoErrors()
@@ -516,5 +554,15 @@ class TicketsTest extends TestCase
         $user->workspaces()->attach($this->bot->workspace_id, ['role' => $role]);
 
         return $user;
+    }
+
+    /**
+     * A group an admin has already marked as a client chat. A group nobody sorted opens no tickets.
+     */
+    private function clientGroup(int $chatId = -500, string $title = 'Korzinka support'): Conversation
+    {
+        return Conversation::factory()->group()->create([
+            'bot_id' => $this->bot->id, 'external_chat_id' => (string) $chatId, 'title' => $title, 'purpose' => ChatPurpose::Client,
+        ]);
     }
 }

@@ -6,10 +6,12 @@ use App\Channels\ActionHandlers;
 use App\Channels\ChannelManager;
 use App\Channels\Data\ActionReply;
 use App\Channels\Data\IncomingAction;
+use App\Crm\Clients;
 use App\Crm\SolvedQuestion;
 use App\Crm\TicketTracker;
 use App\Llm\LlmManager;
 use App\Models\Bot;
+use App\Models\Conversation;
 use App\Models\Message;
 use App\Speech\NeuronAi\NeuronAiSpeech;
 use App\Speech\SpeechToText;
@@ -47,6 +49,11 @@ class AppServiceProvider extends ServiceProvider
         // The CRM listens to the bot core, never the other way round: every saved message is filed under a ticket.
         Message::creating(function (Message $message): void {
             $this->app->make(TicketTracker::class)->file($message);
+        });
+
+        // A group nobody has sorted yet waits for an admin: no client and no tickets until then.
+        Conversation::creating(function (Conversation $conversation): void {
+            $this->app->make(Clients::class)->sortNew($conversation);
         });
 
         $this->app->make(ActionHandlers::class)->register(

@@ -42,7 +42,7 @@
             @if ($editing === $file->id)
                 <x-ui.table.row sub wire:key="file-edit-{{ $file->id }}">
                     <td colspan="5" class="px-4 py-4">
-                        <div class="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <x-ui.field :label="__('Name')" for="file-name-{{ $file->id }}" error="editName" required>
                                 <x-ui.input id="file-name-{{ $file->id }}" wire:model="editName" maxlength="255" error="editName" />
                             </x-ui.field>

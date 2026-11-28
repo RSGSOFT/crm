@@ -24,6 +24,7 @@ final class TaskMonitor
         'bots:queue' => 1,
         'bots:recover-stuck' => 1,
         'bots:eval-recover' => 1,
+        'voice:transcribe' => 1,
         'crm:ask-if-solved' => 5,
         'crm:close-silent-tickets' => 10,
     ];
@@ -136,6 +137,7 @@ final class TaskMonitor
             'bots:queue' => __('Answer waiting messages and run checks'),
             'bots:recover-stuck' => __('Retry stuck messages'),
             'bots:eval-recover' => __('Resume stalled checks'),
+            'voice:transcribe' => __('Turn waiting voice messages into text'),
             'crm:ask-if-solved' => __('Ask clients whether the question is solved'),
             'crm:close-silent-tickets' => __('Close tickets after a long silence'),
             default => $name,

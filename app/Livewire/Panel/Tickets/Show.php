@@ -6,6 +6,7 @@ namespace App\Livewire\Panel\Tickets;
 
 use App\Crm\TicketPresenter;
 use App\Crm\TicketTracker;
+use App\Enums\CaseStatus;
 use App\Models\ConversationCase;
 use App\Models\Message;
 use App\Panel\WorkspaceScope;
@@ -31,6 +32,9 @@ class Show extends Component
 
     public string $assignee = '';
 
+    /** Another open ticket to join into this one. */
+    public string $mergeWith = '';
+
     public ?string $notice = null;
 
     public function mount(string $ticket): void
@@ -52,6 +56,24 @@ class Show extends Component
 
         $ticket->update(['assigned_contact_id' => $contactId]);
         $this->notice = __('Saved');
+    }
+
+    /**
+     * Joins another open ticket of the same chat into this one.
+     */
+    public function merge(TicketTracker $tickets): void
+    {
+        $ticket = $this->ticket();
+
+        abort_unless(WorkspaceScope::canWorkTickets($ticket->workspace_id), 403);
+
+        $other = ctype_digit($this->mergeWith) ? WorkspaceScope::apply(ConversationCase::query())->find((int) $this->mergeWith) : null;
+
+        abort_unless($other !== null && $tickets->canMerge($ticket, $other), 403);
+
+        $tickets->merge($ticket, $other);
+        $this->mergeWith = '';
+        $this->notice = __('Ticket #:id is joined into this one.', ['id' => $other->id]);
     }
 
     public function close(): void
@@ -83,8 +105,34 @@ class Show extends Component
             'messages' => $messages,
             'canWork' => WorkspaceScope::canWorkTickets($ticket->workspace_id),
             'employees' => TicketPresenter::staffOptions($ticket->workspace_id),
+            'mergeable' => $this->mergeable($ticket),
             'timezone' => (string) config('bots.timezone'),
         ])->title(__('Ticket #:id', ['id' => $ticket->id]));
+    }
+
+    /**
+     * Other open tickets of the same chat, which this one may absorb.
+     *
+     * @return array<int, string>
+     */
+    private function mergeable(ConversationCase $ticket): array
+    {
+        if (! $ticket->isOpen()) {
+            return [];
+        }
+
+        return WorkspaceScope::apply(ConversationCase::query())
+            ->where('workspace_id', $ticket->workspace_id)
+            ->where('status', CaseStatus::Open)
+            ->whereKeyNot($ticket->id)
+            ->where('conversation_id', $ticket->conversation_id)
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->mapWithKeys(fn (ConversationCase $other): array => [
+                $other->id => '#'.$other->id.' · '.($other->topic ?? '—'),
+            ])
+            ->all();
     }
 
     /**

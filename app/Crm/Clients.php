@@ -10,46 +10,49 @@ use App\Models\Company;
 use App\Models\Conversation;
 
 /**
- * Clients that appear by themselves: the first message in a Telegram group
- * creates a client named after the group. An admin later fills in the rest,
- * or links the group to a client that already exists.
+ * Which chats are client chats, and the clients behind them. A new group waits
+ * until an admin says what it is for; the admin also creates its client.
  */
 final class Clients
 {
     /**
-     * Gives a group its client, creating one from the group's name when needed.
-     * Our own operators' group is marked as such instead.
+     * Called for a chat that is about to be saved for the first time: a group
+     * starts as "new", except the bot's own operators' group.
      */
-    public function forGroup(Conversation $conversation): void
+    public function sortNew(Conversation $conversation): void
     {
-        if (! $conversation->isGroup() || ! $conversation->isClientChat() || $conversation->company_id !== null) {
+        if (! $conversation->isGroup() || $conversation->isSandbox()
+            || $conversation->company_id !== null || array_key_exists('purpose', $conversation->getAttributes())) {
             return;
         }
 
         $operatorsChat = (string) Bot::whereKey($conversation->bot_id)->value('handoff_chat_id');
 
-        if ($operatorsChat !== '' && $operatorsChat === (string) $conversation->external_chat_id) {
-            $conversation->update(['purpose' => ChatPurpose::Operators]);
-
-            return;
-        }
-
-        $name = trim((string) $conversation->title);
-
-        if ($name === '') {
-            return;
-        }
-
-        // Compared in PHP: database case folding of Cyrillic differs between MySQL and SQLite.
-        $company = Company::where('workspace_id', $conversation->workspace_id)->get()
-            ->first(fn (Company $company): bool => mb_strtolower((string) $company->name) === mb_strtolower($name))
-            ?? Company::create(['workspace_id' => $conversation->workspace_id, 'name' => mb_substr($name, 0, 255), 'auto_created' => true]);
-
-        $conversation->update(['company_id' => $company->id]);
+        $conversation->purpose = $operatorsChat !== '' && $operatorsChat === (string) $conversation->external_chat_id
+            ? ChatPurpose::Operators
+            : ChatPurpose::New;
     }
 
     /**
-     * Deletes a client that was created from a group's name and is no longer used by anything.
+     * The client with this name, or a new one. Names are compared without regard to case.
+     *
+     * @return array{0: Company, 1: bool} the client and whether it was just created
+     */
+    public function findOrCreate(int $workspaceId, string $name): array
+    {
+        // Compared in PHP: database case folding of Cyrillic differs between MySQL and SQLite.
+        $existing = Company::where('workspace_id', $workspaceId)->get()
+            ->first(fn (Company $company): bool => mb_strtolower((string) $company->name) === mb_strtolower($name));
+
+        if ($existing !== null) {
+            return [$existing, false];
+        }
+
+        return [Company::create(['workspace_id' => $workspaceId, 'name' => $name]), true];
+    }
+
+    /**
+     * Deletes a client that was created by itself from a group's name (older behaviour) and is no longer used by anything.
      */
     public function dropIfUnused(?Company $company): bool
     {

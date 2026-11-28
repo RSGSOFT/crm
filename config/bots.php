@@ -183,6 +183,10 @@ return [
     'admin' => [
         'auto_login' => env('ADMIN_AUTO_LOGIN'),
 
+        // Telegram chat of the administrator: trouble the system cannot solve itself is sent there
+        // (a recording that was not turned into text). Empty: the operators' chat of the bot.
+        'telegram_chat_id' => env('ADMIN_TELEGRAM_CHAT_ID'),
+
         // The first admin, created by `php artisan db:seed` (Database\Seeders\AdminSeeder).
         'default' => [
             'email' => env('ADMIN_EMAIL'),
@@ -203,6 +207,11 @@ return [
         'topic_length' => 120,
         // Minutes of quiet after an answer before the bot asks the client "is it solved?". 0 switches the question off.
         'ask_solved_after_minutes' => (int) env('BOTS_CASE_ASK_SOLVED_MINUTES', 30),
+        // The model that proposes a title and a description when a person starts a ticket by hand.
+        'draft_model' => env('BOTS_TICKET_MODEL', 'claude-haiku-5-5'),
+        'draft_timeout' => (int) env('BOTS_TICKET_DRAFT_TIMEOUT', 20),
+        // "Start ticket" on a message takes it and at most this many messages after it.
+        'draft_max_messages' => 30,
     ],
 
     'voice' => [
@@ -216,6 +225,15 @@ return [
         // Seconds for one transcription. It is spent out of agent.total_budget, before the model is asked.
         'timeout' => (int) env('BOTS_VOICE_TIMEOUT', 15),
         'connect_timeout' => (int) env('BOTS_VOICE_CONNECT_TIMEOUT', 5),
+
+        // The scheduled task: once a minute it hears recordings nobody is waiting on and retries failed ones.
+        'cron' => (bool) env('BOTS_VOICE_CRON', true),
+        // Seconds one run of the task may take; the same cron minute also serves the queue.
+        'cron_seconds' => (int) env('BOTS_VOICE_CRON_SECONDS', 20),
+        // Older recordings are left as they are.
+        'cron_max_age_hours' => 24,
+        // How many times one recording is sent when the service does not answer.
+        'tries' => (int) env('BOTS_VOICE_TRIES', 3),
 
         'neuronai' => [
             'api_key' => env('NEURONAI_API_KEY'),

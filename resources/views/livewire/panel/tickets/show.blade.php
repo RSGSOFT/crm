@@ -10,6 +10,12 @@
             <x-ui.badge :color="\App\Crm\TicketPresenter::statusColor($ticket->status)">{{ $ticket->status->label() }}</x-ui.badge>
         </x-slot:actions>
 
+        @if (filled($ticket->summary))
+            <x-ui.field :label="__('Problem description')" class="mb-4">
+                <p class="whitespace-pre-wrap">{{ $ticket->summary }}</p>
+            </x-ui.field>
+        @endif
+
         <x-ui.details>
             <x-ui.details.item :label="__('Client')">
                 {{ $ticket->company?->name ?? __('not linked') }}{{ $ticket->location ? ' · '.$ticket->location->name : '' }}
@@ -81,6 +87,19 @@
                              :confirm="__('The ticket is marked as solved. If the client writes again, a new ticket opens.')">
                     {{ __('Close the ticket') }}
                 </x-ui.button>
+
+                @if ($mergeable !== [])
+                    <x-ui.select :block="false" wire:model="mergeWith" aria-label="{{ __('Join another ticket into this one') }}">
+                        <option value="">{{ __('Join another ticket into this one') }}</option>
+                        @foreach ($mergeable as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </x-ui.select>
+                    <x-ui.button wire:click="merge"
+                                 :confirm="__('The messages of the chosen ticket move here and that ticket disappears. This cannot be undone.')">
+                        {{ __('Join') }}
+                    </x-ui.button>
+                @endif
             </x-slot:footer>
         @endif
     </x-ui.card>

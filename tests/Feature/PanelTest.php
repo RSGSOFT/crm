@@ -141,6 +141,6 @@ class PanelTest extends TestCase
     {
         $this->fakeProviders([$this->claudeText('Проверьте ленту.')]);
 
-        return $this->telegramUpdate($text, 1, ['chat' => ['id' => -500, 'type' => 'group', 'title' => 'Korzinka support']]);
+        return $this->telegramUpdate($text, 1);
     }
 }

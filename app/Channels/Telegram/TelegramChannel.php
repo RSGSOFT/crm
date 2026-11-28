@@ -147,6 +147,11 @@ final class TelegramChannel implements Channel
         }
     }
 
+    public function forward(Bot $bot, string $fromChatId, string $messageId, string $toChatId): void
+    {
+        $this->call($bot->token, 'forwardMessage', ['chat_id' => $toChatId, 'from_chat_id' => $fromChatId, 'message_id' => (int) $messageId]);
+    }
+
     public function sendTyping(Bot $bot, string $chatId): void
     {
         try {

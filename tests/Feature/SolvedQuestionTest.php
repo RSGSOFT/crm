@@ -7,9 +7,11 @@ namespace Tests\Feature;
 use App\Crm\SolvedQuestion;
 use App\Crm\TicketTracker;
 use App\Enums\CaseStatus;
+use App\Enums\ChatPurpose;
 use App\Enums\ContactKind;
 use App\Models\Bot;
 use App\Models\Contact;
+use App\Models\Conversation;
 use App\Models\ConversationCase;
 use App\Models\Message;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,6 +36,8 @@ class SolvedQuestionTest extends TestCase
         config(['bots.cases.ask_solved_after_minutes' => 30, 'app.locale' => 'uz']);
         $this->bot = Bot::factory()->withPublishedPrompt()->create(['username' => 'test_bot', 'handoff_chat_id' => '-900']);
         Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
+        $this->clientGroup();
+        $this->clientGroup(-600, 'Makro');
         $this->fakeProviders();
     }
 
@@ -174,5 +178,15 @@ class SolvedQuestionTest extends TestCase
                 'data' => 'ticket:'.$ticket->id.':'.$choice,
             ],
         ];
+    }
+
+    /**
+     * A group an admin has already marked as a client chat. A group nobody sorted opens no tickets.
+     */
+    private function clientGroup(int $chatId = -500, string $title = 'Korzinka support'): Conversation
+    {
+        return Conversation::factory()->group()->create([
+            'bot_id' => $this->bot->id, 'external_chat_id' => (string) $chatId, 'title' => $title, 'purpose' => ChatPurpose::Client,
+        ]);
     }
 }

@@ -9,6 +9,9 @@ namespace App\Enums;
  */
 enum ChatPurpose: string
 {
+    /** A group nobody has sorted yet: messages are recorded, nothing else happens until an admin says what it is for. */
+    case New = 'new';
+
     /** A client's group, or a client writing to the bot in private. */
     case Client = 'client';
 
@@ -24,6 +27,7 @@ enum ChatPurpose: string
     public function label(): string
     {
         return match ($this) {
+            self::New => __('New, not sorted'),
             self::Client => __('Client chat'),
             self::Operators => __('Operators\' group'),
             self::Management => __('Management group (reports)'),

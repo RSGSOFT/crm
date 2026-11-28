@@ -9,9 +9,7 @@ use App\Channels\InboundRecorder;
 use App\Channels\Telegram\TelegramChannel;
 use App\Enums\MessageStatus;
 use App\Jobs\ProcessIncomingMessage;
-use App\Jobs\TranscribeVoiceMessage;
 use App\Models\Bot;
-use App\Speech\VoiceListener;
 use App\Tools\BotFiles;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -21,7 +19,7 @@ class TelegramWebhookController extends Controller
     /**
      * Save the update and answer Telegram at once; the model is called after the response is sent.
      */
-    public function __invoke(Request $request, Bot $bot, TelegramChannel $channel, InboundRecorder $recorder, VoiceListener $voices, ActionHandlers $actions, BotFiles $files): Response
+    public function __invoke(Request $request, Bot $bot, TelegramChannel $channel, InboundRecorder $recorder, ActionHandlers $actions, BotFiles $files): Response
     {
         abort_unless($bot->is_active && $bot->channel === 'telegram', 404);
 
@@ -54,11 +52,9 @@ class TelegramWebhookController extends Controller
             return response()->noContent();
         }
 
+        // A recording in group talk the bot does not answer is turned into text by the scheduled task (VoiceBacklog).
         if ($message?->status === MessageStatus::Pending) {
             ProcessIncomingMessage::dispatchAfterResponse($message->id);
-        } elseif ($message !== null && $message->needsTranscript() && $voices->listensTo($message->conversation)) {
-            // Group talk the bot does not answer is still heard, so the bot knows what was said.
-            TranscribeVoiceMessage::dispatchAfterResponse($message->id);
         }
 
         return response()->noContent();
