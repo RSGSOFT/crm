@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: c4cf173 -->
+<!-- last-recorded-commit: dcc6b65 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -626,3 +626,16 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - The owner must run on the server: `php artisan migrate --force` (covers the earlier commits too); confirmation that migrations ran is awaited.
 - Later steps of the proposal (daily notes, weekly portraits, readiness score 1-10, ideas from management news, knowledge proposals) wait for E2. Questions 26 (where news ideas go), 29 (knowledge from conversations) and 30 (personal data) are open.
 - E1 (learning mode) needs the owner's go-ahead; real bot and voice check not done; no browser check reported.
+
+### Done (evening, second part)
+- Commit `dcc6b65` "Hide phone numbers and tax numbers from the model", pushed to https://github.com/RSGSOFT/crm.git `main` (`c4cf173..dcc6b65`, 7 files; 263 tests passed). No schema change. `App\Llm\Privacy\MaskingDriver` wraps every model driver in `LlmManager`; `PersonalDataMask` replaces phone numbers and INN/PINFL with placeholders in everything sent to the model and puts the real values back in the model's text and tool calls, so a lead is still saved with the real phone. Names are kept; prices and order numbers are left alone; the database is unchanged. Switch: `BOTS_MASK_PERSONAL_DATA`.
+
+### Decisions (evening, second part)
+- Answer to question 30 (owner, personal data): hide phone numbers and INN before sending to Claude, keep names.
+- Answer to question 26 (owner, ideas from management news): the idea goes to the panel plus a short line to the admin, never into the group, at most one a day. No code yet; built with nightly analytics (E2).
+- Executor's assumption, owner informed, not yet confirmed: knowledge from conversations (question 29) is always a proposal that an admin accepts.
+
+### Open items / next steps (evening, second part)
+- Limits told to the owner: a bare nine-digit local phone without a word like "tel" before it is not hidden (it could be a price); addresses and names in text are not hidden; voice audio goes to NeuronAI unmasked; masking was not tried against the real Claude API ("test" would cover one call). Whether clients must be told or asked for consent is the owner's decision and is open.
+- The server needs `php artisan migrate --force` for the earlier commits.
+- E1 (learning mode) and E2 (nightly analytics, with the profile steps) remain; real bot and voice check not done; no browser check reported.

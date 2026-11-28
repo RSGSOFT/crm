@@ -38,6 +38,14 @@ final class TicketAnnouncer
         $locale = in_array($code, ['uz', 'ru', 'en'], true) ? $code : (string) config('app.locale');
         $text = __('Ticket #:id is created: «:title»', ['id' => $ticket->id, 'title' => (string) $ticket->topic], $locale);
 
+        // Made at night or on a day off: say the exact day and hour we take it, never "tomorrow".
+        if ($ticket->work_started_at !== null && $ticket->work_started_at->gt(now())) {
+            $text .= ' '.__('We will take it on :date at :time.', [
+                'date' => $ticket->work_started_at->timezone((string) config('bots.timezone'))->format('d.m.Y'),
+                'time' => $ticket->work_started_at->timezone((string) config('bots.timezone'))->format('H:i'),
+            ], $locale);
+        }
+
         // As a reply to the client's first message of the ticket, so the group sees what it is about.
         $first = $ticket->messages()->where('role', MessageRole::User)->whereNotNull('external_message_id')->orderBy('id')->first();
 

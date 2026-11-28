@@ -9,10 +9,14 @@ use App\Channels\InboundRecorder;
 use App\Channels\Telegram\TelegramChannel;
 use App\Crm\NewTicketCommand;
 use App\Enums\MessageStatus;
+use App\Jobs\HandleLearningMessage;
 use App\Jobs\ProcessIncomingMessage;
+use App\Jobs\ReadImageMessage;
 use App\Jobs\StartTicketsFromCommand;
 use App\Models\Bot;
+use App\Teaching\LearningMode;
 use App\Tools\BotFiles;
+use App\Vision\ImageReader;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -21,7 +25,7 @@ class TelegramWebhookController extends Controller
     /**
      * Save the update and answer Telegram at once; the model is called after the response is sent.
      */
-    public function __invoke(Request $request, Bot $bot, TelegramChannel $channel, InboundRecorder $recorder, ActionHandlers $actions, BotFiles $files, NewTicketCommand $newTicket): Response
+    public function __invoke(Request $request, Bot $bot, TelegramChannel $channel, InboundRecorder $recorder, ActionHandlers $actions, BotFiles $files, NewTicketCommand $newTicket, LearningMode $learning, ImageReader $images): Response
     {
         abort_unless($bot->is_active && $bot->channel === 'telegram', 404);
 
@@ -49,6 +53,11 @@ class TelegramWebhookController extends Controller
 
         $message = $recorder->record($bot, $incoming);
 
+        // A picture from a client switched on for it is read after Telegram is answered (an AnyDesk window gives its ID).
+        if ($message !== null && $images->shouldRead($message)) {
+            ReadImageMessage::dispatchAfterResponse($message->id);
+        }
+
         // Our employee adding a file for the bot: handled here, the model is not asked.
         if ($message !== null && $files->register($bot, $message)) {
             return response()->noContent();
@@ -58,6 +67,19 @@ class TelegramWebhookController extends Controller
         if ($message !== null && $newTicket->matches($message)) {
             $newTicket->quiet($message);
             StartTicketsFromCommand::dispatchAfterResponse($message->id, $incoming->replyToMessageId);
+
+            return response()->noContent();
+        }
+
+        // Learning mode, and a teacher's reply in the teaching group: the model is not asked.
+        $role = $message === null ? null : $learning->role($bot, $message, $incoming->replyToMessageId);
+
+        if ($role !== null) {
+            $learning->quiet($message);
+
+            if ($role !== 'silent') {
+                HandleLearningMessage::dispatchAfterResponse($message->id, $role, $incoming->replyToMessageId);
+            }
 
             return response()->noContent();
         }

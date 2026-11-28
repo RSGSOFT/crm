@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Panel\Bots;
 
+use App\Enums\BotMode;
 use App\Enums\GroupReplyMode;
 use App\Models\Bot;
 use App\Panel\BotScreens;
@@ -44,6 +45,11 @@ class Settings extends Component
 
     public string $handoffChatId = '';
 
+    /** answering or learning. */
+    public string $mode = 'answering';
+
+    public string $teachingChatId = '';
+
     public ?string $notice = null;
 
     public function mount(string $bot): void
@@ -59,6 +65,8 @@ class Settings extends Component
         $this->listenVoice = $record->listen_voice === null ? '' : (string) (int) $record->listen_voice;
         $this->enabledTools = $record->enabledToolNames();
         $this->handoffChatId = (string) $record->handoff_chat_id;
+        $this->mode = $record->mode->value;
+        $this->teachingChatId = (string) $record->teaching_chat_id;
     }
 
     public function save(): void
@@ -70,6 +78,7 @@ class Settings extends Component
         $this->model = trim($this->model);
         $this->maxHistory = trim($this->maxHistory);
         $this->handoffChatId = trim($this->handoffChatId);
+        $this->teachingChatId = trim($this->teachingChatId);
 
         $this->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -80,7 +89,12 @@ class Settings extends Component
             'enabledTools' => ['array'],
             'enabledTools.*' => ['string', Rule::in(array_keys($this->tools()))],
             'handoffChatId' => ['nullable', 'string', 'max:64', 'regex:/^-?\d+$/'],
+            'mode' => ['required', Rule::enum(BotMode::class)],
+            'teachingChatId' => ['nullable', 'string', 'max:64', 'regex:/^-?\d+$/'],
         ], [
+            'mode.*' => __('Choose one of the listed values.'),
+            'teachingChatId.max' => __('At most :max characters.'),
+            'teachingChatId.regex' => __('A number; negative for groups.'),
             'required' => __('This field is required.'),
             'name.max' => __('At most :max characters.'),
             'model.max' => __('At most :max characters.'),
@@ -105,6 +119,8 @@ class Settings extends Component
             'listen_voice' => $this->listenVoice === '' ? null : $this->listenVoice === '1',
             'enabled_tools' => $tools,
             'handoff_chat_id' => $this->handoffChatId === '' ? null : $this->handoffChatId,
+            'mode' => $this->mode,
+            'teaching_chat_id' => $this->teachingChatId === '' ? null : $this->teachingChatId,
         ]);
 
         $this->enabledTools = $tools;

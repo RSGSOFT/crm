@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Crm\WorkingHours;
 use App\Enums\CaseStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,13 @@ class ConversationCase extends Model
         static::creating(function (ConversationCase $ticket): void {
             $ticket->uuid ??= (string) Str::uuid();
         });
+
+        // A ticket is counted from a working hour: its own start, or the next opening after a night or a day off.
+        static::saving(function (ConversationCase $ticket): void {
+            if ($ticket->started_at !== null && ($ticket->work_started_at === null || $ticket->isDirty('started_at'))) {
+                $ticket->work_started_at = WorkingHours::next($ticket->started_at);
+            }
+        });
     }
 
     protected function casts(): array
@@ -29,6 +37,7 @@ class ConversationCase extends Model
         return [
             'status' => CaseStatus::class,
             'started_at' => 'datetime',
+            'work_started_at' => 'datetime',
             'ended_at' => 'datetime',
             'first_reply_at' => 'datetime',
             'first_staff_reply_at' => 'datetime',
@@ -65,6 +74,14 @@ class ConversationCase extends Model
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by_user_id');
+    }
+
+    /**
+     * True when the ticket came at night or on a day off and waits for the next working hour.
+     */
+    public function startedOutsideWorkingHours(): bool
+    {
+        return $this->started_at !== null && $this->work_started_at !== null && $this->work_started_at->gt($this->started_at);
     }
 
     public function isOpen(): bool

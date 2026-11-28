@@ -68,6 +68,20 @@
                 <x-ui.notice kind="danger">{{ $message }}</x-ui.notice>
             @enderror
 
+            <x-ui.field :label="__('What the bot does')" for="bot-mode" error="mode" required
+                        :hint="__('Learning: the bot answers no client by itself. A private question goes to the teaching group, the client is told a specialist will answer, and the bot passes on the reply a teacher writes there. In groups it only records.')">
+                <x-ui.select id="bot-mode" wire:model="mode" error="mode">
+                    @foreach (\App\Enums\BotMode::options() as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </x-ui.select>
+            </x-ui.field>
+
+            <x-ui.field :label="__('Teaching group chat id')" for="bot-teaching" error="teachingChatId"
+                        :hint="__('Telegram group of the teachers. Empty: questions go to the operators\' chat. A number; negative for groups.')">
+                <x-ui.input id="bot-teaching" wire:model="teachingChatId" maxlength="64" class="font-mono" error="teachingChatId" />
+            </x-ui.field>
+
             <x-ui.field :label="__('Operators\' chat id')" for="bot-handoff" error="handoffChatId"
                         :hint="__('Telegram chat that is told when the bot passes a conversation to a person. A number; negative for groups.')">
                 <x-ui.input id="bot-handoff" wire:model="handoffChatId" maxlength="64" class="font-mono" error="handoffChatId" />

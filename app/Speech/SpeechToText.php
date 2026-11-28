@@ -7,7 +7,7 @@ namespace App\Speech;
 use App\Speech\Exceptions\SpeechException;
 
 /**
- * Turns a recorded voice message into text.
+ * Turns a recording (a voice message, a video, an audio file) into text.
  */
 interface SpeechToText
 {
@@ -20,8 +20,10 @@ interface SpeechToText
      * @param  string  $audio  raw bytes of the recording
      * @param  string  $language  a language code, or "auto"
      * @param  string|null  $idempotencyKey  the same key for the same recording makes a retry free of a second charge
+     * @param  string  $fileName  name of the file as the service should see it; a video is sent as a video
+     * @param  string  $mime  media type of the recording
      *
      * @throws SpeechException
      */
-    public function transcribe(string $audio, string $language, int $timeoutSeconds, ?string $idempotencyKey = null): Transcript;
+    public function transcribe(string $audio, string $language, int $timeoutSeconds, ?string $idempotencyKey = null, string $fileName = 'voice.ogg', string $mime = 'audio/ogg'): Transcript;
 }

@@ -47,6 +47,11 @@
                 <x-ui.textarea id="client-notes" wire:model="notes" maxlength="5000" error="notes" />
             </x-ui.field>
 
+            <div class="sm:col-span-2">
+                <x-ui.checkbox wire:model="readImages" :label="__('Read the pictures they send')"
+                               :description="__('On: Claude looks at every picture sent in this company\'s chats. For a picture of an AnyDesk window the bot writes the AnyDesk ID under it, so our engineer can copy it. Each picture is one paid call. The picture itself is not stored.')" />
+            </div>
+
             @if ($type === 'client')
             <div class="sm:col-span-2">
                 <x-ui.checkbox wire:model="autoTickets" :label="__('Create tickets automatically')"

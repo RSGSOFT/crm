@@ -21,7 +21,7 @@ final class NeuronAiSpeech implements SpeechToText
         return filled(config('bots.voice.neuronai.api_key'));
     }
 
-    public function transcribe(string $audio, string $language, int $timeoutSeconds, ?string $idempotencyKey = null): Transcript
+    public function transcribe(string $audio, string $language, int $timeoutSeconds, ?string $idempotencyKey = null, string $fileName = 'voice.ogg', string $mime = 'audio/ogg'): Transcript
     {
         if (! $this->isConfigured()) {
             throw new SpeechException('NeuronAI key is not set (NEURONAI_API_KEY).');
@@ -31,7 +31,7 @@ final class NeuronAiSpeech implements SpeechToText
             ->acceptJson()
             ->connectTimeout((int) config('bots.voice.connect_timeout'))
             ->timeout(max(1, $timeoutSeconds))
-            ->attach('file', $audio, 'voice.ogg', ['Content-Type' => 'audio/ogg']);
+            ->attach('file', $audio, $fileName, ['Content-Type' => $mime]);
 
         if ($idempotencyKey !== null && $idempotencyKey !== '') {
             $request = $request->withHeaders(['Idempotency-Key' => mb_substr($idempotencyKey, 0, 191)]);

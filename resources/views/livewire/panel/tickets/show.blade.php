@@ -42,12 +42,19 @@
                 {{ $ticket->started_at?->timezone($timezone)->format('Y-m-d H:i') }}
             </x-ui.details.item>
 
-            <x-ui.details.item :label="__('First answer after')">
-                {{ \App\Crm\TicketPresenter::span($ticket->started_at, $ticket->first_reply_at) ?? __('no answer yet') }}
+            @if ($ticket->startedOutsideWorkingHours())
+                <x-ui.details.item :label="__('Counted from')">
+                    {{ $ticket->work_started_at->timezone($timezone)->format('Y-m-d H:i') }}
+                    <div class="text-xs font-normal text-muted">{{ __('It came outside working hours, so it waits for the next working hour.') }}</div>
+                </x-ui.details.item>
+            @endif
+
+            <x-ui.details.item :label="__('First answer after (working time)')">
+                {{ \App\Crm\TicketPresenter::workSpan($ticket->started_at, $ticket->first_reply_at) ?? __('no answer yet') }}
             </x-ui.details.item>
 
-            <x-ui.details.item :label="__('First answer by an employee after')">
-                {{ \App\Crm\TicketPresenter::span($ticket->started_at, $ticket->first_staff_reply_at) ?? __('no answer yet') }}
+            <x-ui.details.item :label="__('First answer by an employee after (working time)')">
+                {{ \App\Crm\TicketPresenter::workSpan($ticket->started_at, $ticket->first_staff_reply_at) ?? __('no answer yet') }}
             </x-ui.details.item>
 
             <x-ui.details.item :label="__('Client\'s verdict')">

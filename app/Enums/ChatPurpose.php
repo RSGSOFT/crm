@@ -18,6 +18,9 @@ enum ChatPurpose: string
     /** Our operators' group: the bot tells it when a person must take over. */
     case Operators = 'operators';
 
+    /** The teaching group: the bot brings questions there and our employees answer them. */
+    case Teaching = 'teaching';
+
     /** The management group that receives reports. */
     case Management = 'management';
 
@@ -30,6 +33,7 @@ enum ChatPurpose: string
             self::New => __('New, not sorted'),
             self::Client => __('Client chat'),
             self::Operators => __('Operators\' group'),
+            self::Teaching => __('Teaching group'),
             self::Management => __('Management group (reports)'),
             self::Internal => __('Our internal chat'),
         };

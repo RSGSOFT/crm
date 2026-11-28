@@ -248,7 +248,7 @@ final class TelegramChannel implements Channel
     }
 
     /**
-     * Photos and voice recordings of a message. Telegram sends several sizes of
+     * Photos and recordings (voice, video, audio) of a message. Telegram sends several sizes of
      * one photo; we keep the largest that the model is allowed to read.
      *
      * @param  array<string, mixed>  $message
@@ -289,19 +289,34 @@ final class TelegramChannel implements Channel
      */
     private function voice(array $message): array
     {
-        $voice = $message['voice'] ?? null;
+        // Anything with speech in it: a voice message, a round video note, a video, an audio file.
+        // All of them are turned into text the same way; a video keeps its name so it is shown as one.
+        $kinds = [
+            'voice' => [null, null],
+            'video_note' => ['video.mp4', 'video/mp4'],
+            'video' => ['video.mp4', 'video/mp4'],
+            'audio' => ['audio.mp3', 'audio/mpeg'],
+        ];
 
-        if (! is_array($voice) || ! isset($voice['file_id'])) {
-            return [];
+        foreach ($kinds as $key => [$name, $mime]) {
+            $recording = $message[$key] ?? null;
+
+            if (! is_array($recording) || ! isset($recording['file_id'])) {
+                continue;
+            }
+
+            return [new IncomingAttachment(
+                type: IncomingAttachment::TYPE_VOICE,
+                fileId: (string) $recording['file_id'],
+                uniqueId: isset($recording['file_unique_id']) ? (string) $recording['file_unique_id'] : null,
+                size: isset($recording['file_size']) ? (int) $recording['file_size'] : null,
+                duration: isset($recording['duration']) ? (int) $recording['duration'] : null,
+                name: $name === null ? null : (is_string($recording['file_name'] ?? null) ? $recording['file_name'] : $name),
+                mime: $mime === null ? null : (is_string($recording['mime_type'] ?? null) ? $recording['mime_type'] : $mime),
+            )];
         }
 
-        return [new IncomingAttachment(
-            type: IncomingAttachment::TYPE_VOICE,
-            fileId: (string) $voice['file_id'],
-            uniqueId: isset($voice['file_unique_id']) ? (string) $voice['file_unique_id'] : null,
-            size: isset($voice['file_size']) ? (int) $voice['file_size'] : null,
-            duration: isset($voice['duration']) ? (int) $voice['duration'] : null,
-        )];
+        return [];
     }
 
     /**

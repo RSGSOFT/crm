@@ -35,6 +35,22 @@ final class TicketPresenter
             : __(':hours h :minutes min', ['hours' => intdiv($minutes, 60), 'minutes' => $minutes % 60]);
     }
 
+    /**
+     * The same in working time: nights and days off between the two moments are not counted.
+     */
+    public static function workSpan(?CarbonInterface $from, ?CarbonInterface $to): ?string
+    {
+        if ($from === null || $to === null) {
+            return null;
+        }
+
+        $minutes = WorkingHours::minutesBetween($from, $to);
+
+        return $minutes < 60
+            ? __(':minutes min', ['minutes' => $minutes])
+            : __(':hours h :minutes min', ['hours' => intdiv($minutes, 60), 'minutes' => $minutes % 60]);
+    }
+
     public static function closedHow(ConversationCase $ticket): string
     {
         return match ($ticket->closed_reason) {

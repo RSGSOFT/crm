@@ -22,7 +22,7 @@ class Company extends Model
 
     protected function casts(): array
     {
-        return ['auto_created' => 'boolean', 'auto_tickets' => 'boolean', 'type' => CompanyType::class];
+        return ['auto_created' => 'boolean', 'auto_tickets' => 'boolean', 'read_images' => 'boolean', 'type' => CompanyType::class];
     }
 
     protected static function booted(): void

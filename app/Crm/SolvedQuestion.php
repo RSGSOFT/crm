@@ -10,6 +10,7 @@ use App\Channels\Data\IncomingAction;
 use App\Channels\Data\OutgoingButton;
 use App\Channels\Data\OutgoingMessage;
 use App\Channels\Exceptions\ChannelException;
+use App\Enums\BotMode;
 use App\Enums\CaseStatus;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
@@ -51,6 +52,11 @@ final class SolvedQuestion
             return 0;
         }
 
+        // Nobody is asked at night or on a day off: the question waits for the next working hour.
+        if (! WorkingHours::isOpen(now())) {
+            return 0;
+        }
+
         $asked = 0;
 
         ConversationCase::where('status', CaseStatus::Open)
@@ -76,6 +82,11 @@ final class SolvedQuestion
         $conversation = $ticket->conversation;
 
         if ($bot === null || $conversation === null || ! $bot->is_active || ! $conversation->isClientChat()) {
+            return false;
+        }
+
+        // In learning mode the bot writes nothing to a client by itself.
+        if ($bot->mode === BotMode::Learning) {
             return false;
         }
 

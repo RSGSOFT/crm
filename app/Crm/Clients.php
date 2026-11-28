@@ -17,7 +17,7 @@ final class Clients
 {
     /**
      * Called for a chat that is about to be saved for the first time: a group
-     * starts as "new", except the bot's own operators' group.
+     * starts as "new", except the bot's own operators' and teaching groups.
      */
     public function sortNew(Conversation $conversation): void
     {
@@ -26,11 +26,15 @@ final class Clients
             return;
         }
 
-        $operatorsChat = (string) Bot::whereKey($conversation->bot_id)->value('handoff_chat_id');
+        $bot = Bot::whereKey($conversation->bot_id)->first(['id', 'handoff_chat_id', 'teaching_chat_id']);
+        $chatId = (string) $conversation->external_chat_id;
 
-        $conversation->purpose = $operatorsChat !== '' && $operatorsChat === (string) $conversation->external_chat_id
-            ? ChatPurpose::Operators
-            : ChatPurpose::New;
+        // The groups named in the bot's settings are known at once; every other group waits for an admin.
+        $conversation->purpose = match (true) {
+            $chatId !== '' && $chatId === (string) $bot?->handoff_chat_id => ChatPurpose::Operators,
+            $chatId !== '' && $chatId === (string) $bot?->teaching_chat_id => ChatPurpose::Teaching,
+            default => ChatPurpose::New,
+        };
     }
 
     /**

@@ -66,7 +66,7 @@
                     <x-ui.badge :color="\App\Crm\TicketPresenter::statusColor($ticket->status)">{{ $ticket->status->label() }}</x-ui.badge>
                 </x-ui.table.td>
                 <x-ui.table.td>{{ $ticket->assignee?->displayName() ?? __('nobody yet') }}</x-ui.table.td>
-                <x-ui.table.td>{{ \App\Crm\TicketPresenter::span($ticket->started_at, $ticket->first_reply_at) ?? __('no answer yet') }}</x-ui.table.td>
+                <x-ui.table.td>{{ \App\Crm\TicketPresenter::workSpan($ticket->started_at, $ticket->first_reply_at) ?? __('no answer yet') }}</x-ui.table.td>
                 <x-ui.table.td muted>{{ $ticket->started_at?->diffForHumans() }}</x-ui.table.td>
             </x-ui.table.row>
         @empty

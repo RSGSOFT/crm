@@ -60,6 +60,9 @@ class Form extends Component
     /** The sorting agent creates tickets in this client's chats by itself. Off: tickets only by hand. */
     public bool $autoTickets = false;
 
+    /** Every picture this client sends is read by the model; an AnyDesk window gives its ID. */
+    public bool $readImages = false;
+
     /** @var list<array{id: ?int, name: string, address: string}> */
     public array $locations = [];
 
@@ -97,6 +100,7 @@ class Form extends Component
         $this->notes = (string) $record->notes;
         $this->brief = Profile::briefOf(Profile::COMPANY, $record->id);
         $this->autoTickets = (bool) $record->auto_tickets;
+        $this->readImages = (bool) $record->read_images;
         $this->locations = $record->locations()->orderBy('id')->get()
             ->map(fn (CompanyLocation $location): array => ['id' => $location->id, 'name' => (string) $location->name, 'address' => (string) $location->address])
             ->all();
@@ -249,6 +253,7 @@ class Form extends Component
                 'notes' => $this->notes === '' ? null : $this->notes,
                 // Tickets by themselves are only for clients.
                 'auto_tickets' => $this->autoTickets && $this->type === CompanyType::Client->value,
+                'read_images' => $this->readImages,
             ];
 
             // Switched on now: what was written before stays as it is, the agent starts from the next message.

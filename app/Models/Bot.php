@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\BotMode;
 use App\Enums\GroupReplyMode;
 use Database\Factories\BotFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,8 @@ class Bot extends Model
         return 'uuid';
     }
 
+    protected $attributes = ['mode' => 'answering'];
+
     protected function casts(): array
     {
         return [
@@ -35,6 +38,7 @@ class Bot extends Model
             'webhook_secret' => 'encrypted',
             'enabled_tools' => 'array',
             'group_reply_mode' => GroupReplyMode::class,
+            'mode' => BotMode::class,
             'is_active' => 'boolean',
             'listen_voice' => 'boolean',
             'archived_at' => 'datetime',

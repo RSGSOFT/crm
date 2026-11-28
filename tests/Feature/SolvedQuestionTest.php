@@ -14,6 +14,7 @@ use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationCase;
 use App\Models\Message;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -33,7 +34,8 @@ class SolvedQuestionTest extends TestCase
     {
         parent::setUp();
 
-        config(['bots.cases.ask_solved_after_minutes' => 30, 'app.locale' => 'uz']);
+        // Open around the clock here, so the tests do not depend on the hour they run at; one test sets real hours.
+        config(['bots.cases.ask_solved_after_minutes' => 30, 'app.locale' => 'uz', 'bots.work' => ['days' => [1, 2, 3, 4, 5, 6, 7], 'from' => '00:00', 'to' => '23:59']]);
         $this->bot = Bot::factory()->withPublishedPrompt()->create(['username' => 'test_bot', 'handoff_chat_id' => '-900']);
         Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
         $this->clientGroup();
@@ -128,6 +130,25 @@ class SolvedQuestionTest extends TestCase
         $this->assertSame(SolvedQuestion::SOLVED, $ticket->fresh()->client_verdict, 'A closed ticket keeps its verdict.');
 
         $this->postUpdate($this->bot, $this->press($ticket, 'yes', updateId: 34), 'wrong-secret')->assertForbidden();
+    }
+
+    public function test_nobody_is_asked_outside_working_days_and_hours(): void
+    {
+        config(['bots.timezone' => 'Asia/Tashkent', 'bots.work' => ['days' => [1, 2, 3, 4, 5, 6], 'from' => '09:00', 'to' => '18:00']]);
+
+        // Saturday 16:00: answered, then quiet.
+        $this->travelTo(CarbonImmutable::parse('2026-11-28 16:00', 'Asia/Tashkent'));
+        $this->answeredTicket();
+
+        // Saturday 21:00 and Sunday noon: the pause is long over, but it is not working time.
+        $this->travelTo(CarbonImmutable::parse('2026-11-28 21:00', 'Asia/Tashkent'));
+        $this->assertSame(0, app(SolvedQuestion::class)->askWhereQuiet());
+        $this->travelTo(CarbonImmutable::parse('2026-11-29 12:00', 'Asia/Tashkent'));
+        $this->assertSame(0, app(SolvedQuestion::class)->askWhereQuiet());
+
+        // Monday 09:05: now the client is asked.
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 09:05', 'Asia/Tashkent'));
+        $this->assertSame(1, app(SolvedQuestion::class)->askWhereQuiet());
     }
 
     public function test_the_question_can_be_switched_off(): void

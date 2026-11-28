@@ -147,7 +147,20 @@ class Message extends Model
      */
     public function displayText(): string
     {
-        $line = trim($this->text().str_repeat(' [photo]', count($this->imageBlocks())));
+        $line = $this->text();
+
+        // A picture that was read says what is on it; one that was not is just "[photo]".
+        foreach ($this->imageBlocks() as $image) {
+            $reading = (array) ($image['reading'] ?? []);
+
+            $seen = match (true) {
+                filled($reading['anydesk_id'] ?? null) => 'AnyDesk ID '.$reading['anydesk_id'],
+                ($reading['kind'] ?? null) === 'payment' && filled($reading['payment_amount'] ?? null) => trim('payment '.$reading['payment_amount'].', '.($reading['payment_date'] ?? ''), ', '),
+                default => trim((string) ($reading['summary'] ?? '')),
+            };
+
+            $line = trim($line.' [photo'.($seen === '' ? '' : ': '.$seen).']');
+        }
 
         foreach ($this->documentBlocks() as $document) {
             $line = trim($line.' [file'.(filled($document['name'] ?? null) ? ': '.$document['name'] : '').']');
@@ -155,7 +168,8 @@ class Message extends Model
 
         foreach ($this->voiceBlocks() as $voice) {
             $said = trim((string) ($voice['transcript'] ?? ''));
-            $line = trim($line.' [voice message]'.($said === '' ? '' : ': '.$said));
+            $mark = str_starts_with((string) ($voice['mime'] ?? ''), 'video/') ? '[video message]' : '[voice message]';
+            $line = trim($line.' '.$mark.($said === '' ? '' : ': '.$said));
         }
 
         return $line;

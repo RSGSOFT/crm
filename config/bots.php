@@ -174,6 +174,9 @@ return [
         'max_bytes' => (int) env('BOTS_VISION_MAX_BYTES', 3_500_000),
         // Photos shown to the model in one answer.
         'max_images' => (int) env('BOTS_VISION_MAX_IMAGES', 3),
+        // The model that reads clients' pictures (AnyDesk ID, what is on the picture) and seconds for one reading.
+        'reader_model' => env('BOTS_IMAGE_READER_MODEL', 'claude-haiku-5-5'),
+        'reader_timeout' => (int) env('BOTS_IMAGE_READER_TIMEOUT', 20),
     ],
 
     /*
@@ -201,6 +204,19 @@ return [
     /*
     | Tickets: one issue of a client inside a chat.
     */
+    // Our working days and hours, in the timezone above. A ticket is counted from a working hour,
+    // and answer times are measured in working time. Days: 1 is Monday, 7 is Sunday.
+    'work' => [
+        'days' => array_map('intval', array_filter(explode(',', (string) env('BOTS_WORK_DAYS', '1,2,3,4,5,6')))),
+        'from' => env('BOTS_WORK_FROM', '09:00'),
+        'to' => env('BOTS_WORK_TO', '18:00'),
+    ],
+
+    'learning' => [
+        // In learning mode a client is told "a specialist will answer" at most once in this many minutes. 0: never.
+        'notice_minutes' => (int) env('BOTS_LEARNING_NOTICE_MINUTES', 60),
+    ],
+
     'privacy' => [
         // Phone numbers and tax numbers (INN, PINFL) are replaced by placeholders in everything sent to the model
         // and put back in its answers and tool calls. Names are sent as they are.

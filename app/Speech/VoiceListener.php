@@ -88,6 +88,9 @@ final class VoiceListener
                 (string) config('bots.voice.language'),
                 $timeout,
                 filled($block['unique_id'] ?? null) ? 'voice-'.$block['unique_id'] : null,
+                // A video or an audio file goes under its own name and type; a voice message is Telegram's OGG.
+                filled($block['name'] ?? null) ? (string) $block['name'] : 'voice.ogg',
+                filled($block['mime'] ?? null) ? (string) $block['mime'] : 'audio/ogg',
             );
         } catch (Throwable $exception) {
             report($exception);

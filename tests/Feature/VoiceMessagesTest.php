@@ -57,6 +57,37 @@ class VoiceMessagesTest extends TestCase
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/getFile') && $request['file_id'] === 'VOICE-1');
     }
 
+    public function test_a_video_note_a_video_and_an_audio_file_are_heard_like_a_voice_message(): void
+    {
+        $this->fakeSpeech('Касса показывает ошибку фискального модуля');
+        $this->fakeProviders([$this->claudeText('Проверьте кабель модуля.'), $this->claudeText('Понял.'), $this->claudeText('Хорошо.')]);
+
+        $send = function (string $kind, array $file, int $updateId): void {
+            $update = $this->telegramUpdate('', $updateId, [$kind => $file]);
+            unset($update['message']['text']);
+            $this->postUpdate($this->bot, $update);
+        };
+
+        $send('video_note', ['file_id' => 'ROUND-1', 'file_unique_id' => 'r1', 'duration' => 12, 'file_size' => 900_000], 1);
+        $send('video', ['file_id' => 'VIDEO-1', 'file_unique_id' => 'v1', 'duration' => 30, 'file_size' => 4_000_000, 'mime_type' => 'video/quicktime', 'file_name' => 'kassa.mov'], 2);
+        $send('audio', ['file_id' => 'AUDIO-1', 'file_unique_id' => 'a1', 'duration' => 20, 'file_size' => 300_000], 3);
+
+        [$round, $video, $audio] = Message::where('role', 'user')->orderBy('id')->get()->all();
+        $this->assertSame('[video message]: Касса показывает ошибку фискального модуля', $round->displayText());
+        $this->assertSame('[video message]: Касса показывает ошибку фискального модуля', $video->displayText());
+        $this->assertSame('[voice message]: Касса показывает ошибку фискального модуля', $audio->displayText());
+        $this->assertSame('[video message]: Касса показывает ошибку фискального модуля', $this->claudeRequests()[0]['messages'][0]['content']);
+
+        // The service is told what kind of file it gets.
+        $bodies = Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'my.neuronai.uz'))->map(fn (array $pair): string => $pair[0]->body())->values();
+        $this->assertCount(3, $bodies);
+        $this->assertStringContainsString('filename="video.mp4"', $bodies[0]);
+        $this->assertStringContainsString('video/mp4', $bodies[0]);
+        $this->assertStringContainsString('filename="kassa.mov"', $bodies[1]);
+        $this->assertStringContainsString('video/quicktime', $bodies[1]);
+        $this->assertStringContainsString('filename="audio.mp3"', $bodies[2]);
+    }
+
     public function test_a_recording_is_sent_for_transcription_only_once(): void
     {
         $this->fakeSpeech('Здравствуйте');
