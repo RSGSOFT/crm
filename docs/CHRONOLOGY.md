@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 0333fdb -->
+<!-- last-recorded-commit: 92d79df -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -542,3 +542,19 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - No real Claude call was made for sorting, drafting or proposals; waits for the owner's "test".
 - Nobody has opened the screens in a browser; "update" (Symfony advisories) waits.
 - E1 (learning mode) needs the owner's go-ahead. Conversation language per chat (incl. Uzbek Cyrillic) is only a note; public ticket page not built.
+
+### Done (evening)
+- Live check of the ticket agent against the real Claude API (`claude-haiku-5-5`), after the owner said "test" (paid live calls) and then "commit". Made-up Uzbek chat of seven messages, all database writes rolled back:
+  - "Start ticket" proposals: 2 correct proposals in 2-2.5 s.
+  - "Fill with Claude": correct draft in 3.1 s.
+  - Sorting agent, first run: 2 tickets (3.9 s); greeting and thanks left without a ticket; employee and first-answer time set. On later messages it joined a follow-up to the existing ticket with an updated description and opened a third ticket for a new problem (3.6 s).
+- Flaw found and fixed: proposals returned English descriptions next to Uzbek titles. Prompts of `TicketDrafter` and `TicketSorter` now require the same language and script as the client's messages (Uzbek Latin or Cyrillic, Russian, English); a repeat run gave Uzbek descriptions. Observation: one description added a phrase the client did not literally say.
+- Live call to NeuronAI: the key works, answer in 0.5 s for a 7-second recording. The recording was a synthetic English computer voice (WAV); the service detected Russian and returned nonsense, so this says nothing about quality.
+- Cost: about eight small Haiku calls and one 7-second transcription.
+- Commit `92d79df` "Ticket agent: title and description in the client's language and script", pushed to https://github.com/RSGSOFT/crm.git `main` (`0333fdb..92d79df`, 3 files; 246 tests passed before it). The previous edit of this file went into the same commit.
+
+### Open items / next steps (evening)
+- Not verified: OGG/Opus from Telegram and real Uzbek or Russian speech; needs a real voice message through a real bot. No real Telegram bot yet.
+- Nobody has opened the screens in a browser.
+- "update" (Symfony advisories) waits for the owner; E1 (learning mode) needs the owner's go-ahead.
+- Conversation language per chat for the bot's fixed lines is only a note; public ticket page not built.
