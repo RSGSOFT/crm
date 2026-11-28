@@ -508,5 +508,6 @@
     "A voice message could not be turned into text after :count attempts.": "Ovozli xabarni :count urinishdan keyin ham matnga aylantirib bo‘lmadi.",
     "Chat: :chat": "Chat: :chat",
     "From: :name": "Kimdan: :name",
-    "Answer of the service: :error": "Xizmat javobi: :error"
+    "Answer of the service: :error": "Xizmat javobi: :error",
+    "Sort new messages into tickets": "Yangi xabarlarni murojaatlarga saralash"
 }

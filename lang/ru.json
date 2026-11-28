@@ -508,5 +508,6 @@
     "A voice message could not be turned into text after :count attempts.": "Голосовое сообщение не удалось перевести в текст после :count попыток.",
     "Chat: :chat": "Чат: :chat",
     "From: :name": "От: :name",
-    "Answer of the service: :error": "Ответ сервиса: :error"
+    "Answer of the service: :error": "Ответ сервиса: :error",
+    "Sort new messages into tickets": "Разбор новых сообщений по обращениям"
 }

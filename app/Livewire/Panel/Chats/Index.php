@@ -242,7 +242,11 @@ class Index extends Component
 
         $previous = $chat->company_id !== $companyId ? $chat->company : null;
 
-        $chat->update(['purpose' => $purpose, 'company_id' => $companyId, 'company_location_id' => $locationId]);
+        // What was written before the chat became a client chat never turns into tickets by itself.
+        $becameClientChat = $purpose === ChatPurpose::Client && $chat->purpose !== ChatPurpose::Client;
+
+        $chat->update(['purpose' => $purpose, 'company_id' => $companyId, 'company_location_id' => $locationId]
+            + ($becameClientChat ? ['sorted_until_message_id' => $chat->messages()->max('id')] : []));
 
         // A client that was made from this group's name and is now used by nothing is not kept.
         app(Clients::class)->dropIfUnused($previous);

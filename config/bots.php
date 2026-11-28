@@ -212,6 +212,18 @@ return [
         'draft_timeout' => (int) env('BOTS_TICKET_DRAFT_TIMEOUT', 20),
         // "Start ticket" on a message takes it and at most this many messages after it.
         'draft_max_messages' => 30,
+
+        // The sorting agent: once a minute the model decides which ticket each new message of a client chat belongs to.
+        // Off: the simple rule (one open ticket per chat, no model call, no cost).
+        'auto_sort' => (bool) env('BOTS_TICKET_AUTO_SORT', true),
+        // Seconds one run of the agent may take.
+        'sort_seconds' => (int) env('BOTS_TICKET_SORT_SECONDS', 40),
+        // A chat is sorted when its newest message is at least this old, so a burst of short messages is one call.
+        'sort_quiet_seconds' => (int) env('BOTS_TICKET_SORT_QUIET_SECONDS', 30),
+        // When the model keeps failing, messages waiting longer than this are filed by the simple rule.
+        'sort_fallback_minutes' => (int) env('BOTS_TICKET_SORT_FALLBACK_MINUTES', 10),
+        // Older messages without a ticket are left as they are.
+        'sort_max_age_hours' => 24,
     ],
 
     'voice' => [

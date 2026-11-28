@@ -30,6 +30,8 @@ return new class extends Migration
             $table->boolean('listen_voice')->nullable();
             // "Start ticket" was pressed on this message: everything before it is already sorted into tickets by a person.
             $table->unsignedBigInteger('tickets_from_message_id')->nullable();
+            // The sorting agent has decided on every message up to this one; later ones without a ticket are waiting for it.
+            $table->unsignedBigInteger('sorted_until_message_id')->nullable();
             $table->text('summary')->nullable();
             $table->unsignedBigInteger('summarized_until_message_id')->nullable();
             $table->timestamp('last_message_at')->nullable();

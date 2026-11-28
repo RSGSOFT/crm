@@ -22,6 +22,9 @@ use Illuminate\Support\Str;
  * A ticket opens when a client writes and the chat has no open ticket. Answers
  * of our employees and of the bot join the open ticket. No model is called here.
  * A person can also start a ticket by hand from chosen messages (openFrom).
+ *
+ * With bots.cases.auto_sort on, messages of the client wait instead, and the
+ * sorting agent (TicketSorter) decides once a minute which ticket they belong to.
  */
 final class TicketTracker
 {
@@ -54,6 +57,12 @@ final class TicketTracker
                 return;
             }
 
+            if ((bool) config('bots.cases.auto_sort')) {
+                $this->fileForSorter($conversation, $message);
+
+                return;
+            }
+
             $ticket = $this->openTicket($conversation);
             $now = now();
 
@@ -83,6 +92,103 @@ final class TicketTracker
             $ticket->save();
             $message->case_id = $ticket->id;
         });
+    }
+
+    /**
+     * With the sorting agent on, a message of the client waits for the agent. Our own message joins a ticket
+     * at once only when there is no doubt: nothing is waiting and the chat has exactly one open ticket.
+     */
+    private function fileForSorter(Conversation $conversation, Message $message): void
+    {
+        $contact = $message->contact_id === null ? null : Contact::find($message->contact_id);
+
+        if ($message->role !== MessageRole::Assistant && ! $contact?->isStaff()) {
+            return;
+        }
+
+        $waiting = Message::where('conversation_id', $conversation->id)
+            ->where('id', '>', (int) $conversation->sorted_until_message_id)
+            ->whereNull('case_id')
+            ->exists();
+
+        $open = ConversationCase::where('conversation_id', $conversation->id)->where('status', CaseStatus::Open)->limit(2)->get();
+
+        if ($waiting || $open->count() !== 1) {
+            return;
+        }
+
+        $ticket = $open->first();
+        $now = now();
+
+        $ticket->first_reply_at ??= $now;
+
+        if ($message->role !== MessageRole::Assistant) {
+            $ticket->first_staff_reply_at ??= $now;
+            $ticket->assigned_contact_id ??= $contact?->id;
+        }
+
+        $ticket->last_message_at = $now;
+        $ticket->save();
+        $message->case_id = $ticket->id;
+    }
+
+    /**
+     * Messages the sorting agent placed into an open ticket: they join it, answers of ours are counted
+     * from the time they were written, and the description is replaced when a new one is given.
+     *
+     * @param  Collection<int, Message>  $messages  messages of the ticket's chat, with the contact loaded
+     */
+    public function attach(ConversationCase $ticket, Collection $messages, ?string $description = null): void
+    {
+        $messages = $messages->where('conversation_id', $ticket->conversation_id)->sortBy('id')->values();
+
+        if ($messages->isEmpty() || ! $ticket->isOpen()) {
+            return;
+        }
+
+        $earliest = fn (mixed $a, mixed $b): mixed => $a === null ? $b : ($b === null ? $a : min($a, $b));
+        $answers = $messages->filter(fn (Message $message): bool => $message->role === MessageRole::Assistant || (bool) $message->contact?->isStaff());
+        $staffAnswer = $answers->first(fn (Message $message): bool => $message->role !== MessageRole::Assistant);
+
+        Message::whereIn('id', $messages->pluck('id'))->update(['case_id' => $ticket->id]);
+
+        $ticket->update([
+            'first_reply_at' => $earliest($ticket->first_reply_at, $answers->first()?->created_at),
+            'first_staff_reply_at' => $earliest($ticket->first_staff_reply_at, $staffAnswer?->created_at),
+            'assigned_contact_id' => $ticket->assigned_contact_id ?? $staffAnswer?->contact_id,
+            'last_message_at' => max($ticket->last_message_at, $messages->last()->created_at),
+            'summary' => filled($description) ? mb_substr((string) $description, 0, self::DESCRIPTION_LENGTH) : $ticket->summary,
+        ]);
+    }
+
+    /**
+     * The simple rule for messages the agent could not sort: each joins the latest open ticket of the chat,
+     * and a message of the client opens one when there is none.
+     *
+     * @param  Collection<int, Message>  $messages  messages of this chat, with the contact loaded
+     */
+    public function placeSimply(Conversation $conversation, Collection $messages): void
+    {
+        foreach ($messages->where('conversation_id', $conversation->id)->sortBy('id')->values() as $message) {
+            $ticket = $this->openTicket($conversation);
+            $ours = $message->role === MessageRole::Assistant || (bool) $message->contact?->isStaff();
+
+            if ($ticket === null && $ours) {
+                continue;
+            }
+
+            if ($ticket === null) {
+                $ticket = $this->open($conversation, $message->contact, $message);
+                $ticket->started_at = $message->created_at ?? now();
+                $ticket->last_message_at = $message->created_at ?? now();
+                $ticket->save();
+                Message::whereKey($message->id)->update(['case_id' => $ticket->id]);
+
+                continue;
+            }
+
+            $this->attach($ticket, new Collection([$message]));
+        }
     }
 
     /**

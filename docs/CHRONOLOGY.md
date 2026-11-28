@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 1841b7a -->
+<!-- last-recorded-commit: 05507e0 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -500,3 +500,31 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 #### Open items / next steps
 - Not verified: nobody has opened any screen in a browser; nothing has run on MySQL/MariaDB or on the server; no real Telegram bot; no real NeuronAI call.
 - Waiting for the owner's word: "update" (Symfony security advisories from `composer audit`), "test" (one real NeuronAI call), what the public ticket page shows to a client, and the go-ahead for E1 (learning mode), the next planned part.
+
+## 2026-11-28
+
+### Done
+- Commit `05507e0` "Tickets by subject (step 1), new groups wait for admin, voice by cron", pushed to https://github.com/RSGSOFT/crm.git `main` (`1841b7a..05507e0`, 50 files). Before the commit: styles rebuilt, 241 tests passing on SQLite, staged files checked (no `.env`, SQLite file, `CLAUDE.md`, `.claude/` or key patterns).
+- New groups: `ChatPurpose::New`, `Clients::sortNew()` / `findOrCreate()`; on `/panel/chats` the admin sets type and tags and creates the client with a "Create client" button; a client suggestion is shown.
+- Tickets by subject, step 1: `TicketDrafter` (tools `propose_tickets`, `draft_ticket`; model `BOTS_TICKET_MODEL`), `TicketTracker::openFrom()` / `merge()`, `TicketAnnouncer`, component `x-ui.modal`, column `conversations.tickets_from_message_id` (added to the original migration; server not installed yet).
+- Voice by cron: scheduled task `voice:transcribe` (`VoiceBacklog`), `VoiceFailureReporter`, `Channel::forward()`, `ADMIN_TELEGRAM_CHAT_ID`; job `TranscribeVoiceMessage` removed. A voice message the bot replies to is still transcribed inside the reply (executor's decision, owner informed).
+
+### Decisions
+- A new person has no type (neither client's employee nor ours) until an admin sets it. This is the executor's reading of the owner's words, not yet confirmed.
+- A new Telegram group waits for the admin (type, tags, "Create client"). This replaces the 2026-11-27 rule "client is created automatically from the group name".
+- Tickets by subject: a ticket is one subject of one client; an AI agent decides new or continuation, writes a short title and a description; our own company's conversation is never the basis for a ticket. A message may continue any open ticket of that chat. The agent sorts in batches about a minute later. Order: step 1 (buttons and form), step 2 (automatic sorting), then learning mode.
+- "Start ticket" on a message: Claude proposes one or several tickets in a pop-up window; one ticked = accept, several ticked = merge; the button is disabled on messages before the one pressed.
+- Tickets merge only inside one chat (`chat_id`).
+- When a ticket is created, the bot tells the chat its number and title.
+- All panel pages use the full width.
+- Voice transcription by cron, three attempts; after the third failure the recording and the service's error go to the administrator.
+- Notes only, no code: in groups the bot's language should follow the conversation's language; Uzbek can be Cyrillic.
+
+### Stages and docs
+- Work belongs to the C1 part (tickets, clients, chats) of the CRM plan and the voice feature; stage 3 parts 3c/3d are still covered by C2/C1.
+
+### Open items / next steps
+- Step 2 of tickets by subject (automatic sorting every minute) waits for the owner's go-ahead; learning mode (E1) follows.
+- Nobody has opened the screens in a browser; no real Claude, NeuronAI or Telegram call was made.
+- "update" (Symfony advisories) and "test" still wait for the owner.
+- Conversation language per chat is only a note; public ticket page not built.

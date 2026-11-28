@@ -1,6 +1,7 @@
 <?php
 
 use App\Crm\SolvedQuestion;
+use App\Crm\TicketSorter;
 use App\Crm\TicketTracker;
 use App\Evals\EvalRunner;
 use App\Speech\VoiceBacklog;
@@ -48,6 +49,13 @@ Schedule::call(fn () => TaskMonitor::run('bots:queue', function (): void {
 Schedule::call(fn () => TaskMonitor::run('voice:transcribe', function (): void {
     app(VoiceBacklog::class)->hearWaiting();
 }))->everyMinute()->name('voice:transcribe')->withoutOverlapping(5);
+
+/*
+| The sorting agent: decides which ticket the new messages of client chats belong to.
+*/
+Schedule::call(fn () => TaskMonitor::run('crm:sort-tickets', function (): void {
+    app(TicketSorter::class)->sortWaiting();
+}))->everyMinute()->name('crm:sort-tickets')->withoutOverlapping(5);
 
 Schedule::call(fn () => TaskMonitor::run('crm:ask-if-solved', function (): void {
     app(SolvedQuestion::class)->askWhereQuiet();
