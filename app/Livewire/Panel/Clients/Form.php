@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Livewire\Panel\Clients;
 
+use App\Enums\CompanyType;
 use App\Enums\ConversationSource;
 use App\Models\Company;
 use App\Models\CompanyLocation;
 use App\Models\CompanyProduct;
 use App\Models\Conversation;
 use App\Models\Product;
+use App\Models\Profile;
+use App\Panel\BriefOutline;
 use App\Panel\WorkspaceScope;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +41,9 @@ class Form extends Component
 
     public string $name = '';
 
+    /** Client, partner, supplier or distributor. */
+    public string $type = 'client';
+
     public string $legalName = '';
 
     public string $inn = '';
@@ -47,6 +53,9 @@ class Form extends Component
     public string $phone = '';
 
     public string $notes = '';
+
+    /** The client explained for the model. */
+    public string $brief = '';
 
     /** The sorting agent creates tickets in this client's chats by itself. Off: tickets only by hand. */
     public bool $autoTickets = false;
@@ -80,11 +89,13 @@ class Form extends Component
 
         $this->companyId = $record->id;
         $this->name = (string) $record->name;
+        $this->type = $record->type->value;
         $this->phone = (string) $record->phone;
         $this->legalName = (string) $record->legal_name;
         $this->inn = (string) $record->inn;
         $this->description = (string) $record->description;
         $this->notes = (string) $record->notes;
+        $this->brief = Profile::briefOf(Profile::COMPANY, $record->id);
         $this->autoTickets = (bool) $record->auto_tickets;
         $this->locations = $record->locations()->orderBy('id')->get()
             ->map(fn (CompanyLocation $location): array => ['id' => $location->id, 'name' => (string) $location->name, 'address' => (string) $location->address])
@@ -99,6 +110,18 @@ class Form extends Component
                 'location' => isset($positions[$holding->company_location_id]) ? (string) $positions[$holding->company_location_id] : '',
             ])
             ->all();
+    }
+
+    /**
+     * Puts the headings into an empty description, so the admin only fills them in.
+     */
+    public function insertOutline(): void
+    {
+        $this->authorizeChange();
+
+        if (trim($this->brief) === '') {
+            $this->brief = BriefOutline::client();
+        }
     }
 
     public function addProduct(): void
@@ -182,11 +205,13 @@ class Form extends Component
 
         $this->validate([
             'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', Rule::enum(CompanyType::class)],
             'phone' => ['nullable', 'string', 'max:32'],
             'legalName' => ['nullable', 'string', 'max:255'],
             'inn' => ['nullable', 'regex:/^[0-9]{9,14}$/'],
             'description' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'brief' => ['nullable', 'string', 'max:'.Profile::BRIEF_LENGTH],
             'locations' => ['array', 'max:'.self::MAX_LOCATIONS],
             'locations.*.name' => ['required', 'string', 'max:255'],
             'locations.*.address' => ['nullable', 'string', 'max:255'],
@@ -216,16 +241,18 @@ class Form extends Component
         DB::transaction(function () use ($company, $workspaceId, $kept): void {
             $fields = [
                 'name' => $this->name,
+                'type' => $this->type,
                 'phone' => $this->phone === '' ? null : $this->phone,
                 'legal_name' => $this->legalName === '' ? null : $this->legalName,
                 'inn' => $this->inn === '' ? null : $this->inn,
                 'description' => $this->description === '' ? null : $this->description,
                 'notes' => $this->notes === '' ? null : $this->notes,
-                'auto_tickets' => $this->autoTickets,
+                // Tickets by themselves are only for clients.
+                'auto_tickets' => $this->autoTickets && $this->type === CompanyType::Client->value,
             ];
 
             // Switched on now: what was written before stays as it is, the agent starts from the next message.
-            $switchedOn = $this->autoTickets && ! $company?->auto_tickets;
+            $switchedOn = $fields['auto_tickets'] && ! $company?->auto_tickets;
 
             if ($company === null) {
                 $company = Company::create($fields + ['workspace_id' => $workspaceId]);
@@ -239,6 +266,8 @@ class Form extends Component
                     $chat->update(['sorted_until_message_id' => $chat->messages()->max('id')]);
                 }
             }
+
+            Profile::writeBrief(Profile::COMPANY, $company->id, $company->workspace_id, $this->brief);
 
             $locationIds = [];
 
@@ -278,6 +307,7 @@ class Form extends Component
         return view('livewire.panel.clients.form', [
             'company' => $company,
             'workspaces' => $company === null ? WorkspaceScope::teachableWorkspaces() : [],
+            'types' => CompanyType::options(),
             'catalogue' => $this->catalogue($company?->workspace_id ?? (ctype_digit($this->workspace) ? (int) $this->workspace : 0)),
             'chats' => $company === null ? collect() : WorkspaceScope::apply(Conversation::query())
                 ->where('company_id', $company->id)

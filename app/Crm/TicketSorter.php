@@ -41,8 +41,9 @@ final class TicketSorter
         You sort a customer chat of a service desk into tickets. One ticket is one subject: one problem or one request of the customer.
 
         You get the tickets that are open in this chat and new numbered messages written by the customer's people,
-        the company's own employees and its assistant. Sometimes you also get client_equipment: what this customer has.
-        Use it to name the device a message is about; never add a device the messages do not point to.
+        the company's own employees and its assistant. Sometimes you also get about_client (what our company knows about this customer)
+        and client_equipment (what this customer has). Use them to understand the messages and to name the device a
+        message is about; never add a fact or a device the messages do not point to.
 
         For the new messages decide:
         - they continue an open ticket: give its id in existing_ticket. Messages about the same problem, and answers
@@ -312,9 +313,7 @@ final class TicketSorter
         $new = $messages->map(fn (Message $message, int $index): string => '<message n="'.($index + 1).'" from="'.$this->from($message).'">'
             ."\n".mb_substr($message->displayText(), 0, 1500)."\n".'</message>')->implode("\n\n");
 
-        $equipment = ClientEquipment::lines($chat->company_id);
-
-        return ($equipment === '' ? '' : '<client_equipment>'."\n".$equipment."\n".'</client_equipment>'."\n\n")
+        return ClientEquipment::context($chat->company_id)
             .'<open_tickets>'."\n".($tickets === '' ? 'none' : $tickets)."\n".'</open_tickets>'
             ."\n\n".'<new_messages>'."\n".$new."\n".'</new_messages>';
     }

@@ -7,6 +7,13 @@
         <x-ui.input type="search" :block="false" class="w-full sm:w-64" wire:model.live.debounce.400ms="search"
                     placeholder="{{ __('Search by name') }}" aria-label="{{ __('Search by name') }}" />
 
+        <x-ui.select :block="false" wire:model.live="type" aria-label="{{ __('Type') }}">
+            <option value="">{{ __('Any type') }}</option>
+            @foreach ($types as $value => $label)
+                <option value="{{ $value }}">{{ $label }}</option>
+            @endforeach
+        </x-ui.select>
+
         @if ($canCreate)
             <x-slot:actions>
                 <x-ui.button variant="primary" :href="route('panel.clients.create')">
@@ -20,6 +27,7 @@
     <x-ui.table :label="__('Clients')">
         <x-slot:head>
             <x-ui.table.th>{{ __('Name') }}</x-ui.table.th>
+            <x-ui.table.th>{{ __('Type') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('Phone') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('Locations') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('Chats') }}</x-ui.table.th>
@@ -42,6 +50,9 @@
                         <div class="font-mono text-xs font-normal text-muted">{{ __('INN') }} {{ $client->inn }}</div>
                     @endif
                 </x-ui.table.td>
+                <x-ui.table.td>
+                    <x-ui.badge :color="$client->type === \App\Enums\CompanyType::Client ? 'neutral' : 'accent'">{{ $client->type->label() }}</x-ui.badge>
+                </x-ui.table.td>
                 <x-ui.table.td>{{ $client->phone ?? '—' }}</x-ui.table.td>
                 <x-ui.table.td numeric>{{ $client->locations_count }}</x-ui.table.td>
                 <x-ui.table.td numeric>{{ $client->conversations_count }}</x-ui.table.td>
@@ -59,7 +70,7 @@
                 </x-ui.table.td>
             </x-ui.table.row>
         @empty
-            <x-ui.table.empty colspan="6">{{ trim($search) === '' ? __('No clients yet.') : __('No clients match.') }}</x-ui.table.empty>
+            <x-ui.table.empty colspan="7">{{ trim($search) === '' ? __('No clients yet.') : __('No clients match.') }}</x-ui.table.empty>
         @endforelse
     </x-ui.table>
 

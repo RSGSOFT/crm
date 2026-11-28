@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Panel\Clients;
 
 use App\Enums\CaseStatus;
+use App\Enums\CompanyType;
 use App\Enums\ConversationSource;
 use App\Models\Company;
 use App\Panel\WorkspaceScope;
@@ -28,9 +29,12 @@ class Index extends Component
     #[Url]
     public string $search = '';
 
+    #[Url]
+    public string $type = '';
+
     public function updated(string $property): void
     {
-        if ($property === 'search') {
+        if (in_array($property, ['search', 'type'], true)) {
             $this->resetPage();
         }
     }
@@ -44,12 +48,14 @@ class Index extends Component
                 'tickets as open_tickets_count' => fn (Builder $query) => $query->where('status', CaseStatus::Open),
             ])
             ->when(trim($this->search) !== '', fn (Builder $query) => $query->where('name', 'like', '%'.addcslashes(trim($this->search), '%_\\').'%'))
+            ->when(CompanyType::tryFrom($this->type) !== null, fn (Builder $query) => $query->where('type', $this->type))
             ->orderBy('name')
             ->paginate(25);
 
         return view('livewire.panel.clients.index', [
             'clients' => $clients,
             'canCreate' => WorkspaceScope::teachableWorkspaces() !== [],
+            'types' => CompanyType::options(),
         ])->title(__('Clients'));
     }
 }

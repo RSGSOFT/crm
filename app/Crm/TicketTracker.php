@@ -57,7 +57,8 @@ final class TicketTracker
                 return;
             }
 
-            if ((bool) config('bots.cases.auto_sort')) {
+            // Partners, suppliers and distributors: a ticket is made only by hand, whatever the mode.
+            if ((bool) config('bots.cases.auto_sort') || ! $conversation->isWithClient()) {
                 $this->fileForSorter($conversation, $message);
 
                 return;

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\ChatPurpose;
 use App\Enums\ChatType;
+use App\Enums\CompanyType;
 use App\Enums\ConversationSource;
 use App\Enums\ConversationStatus;
 use Database\Factories\ConversationFactory;
@@ -65,6 +66,14 @@ class Conversation extends Model
         return $this->belongsToMany(Tag::class)->orderBy('name');
     }
 
+    /**
+     * Our employee who answers for this group (our own groups only).
+     */
+    public function responsible(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'responsible_contact_id');
+    }
+
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
@@ -102,7 +111,17 @@ class Conversation extends Model
      */
     public function createsTicketsAutomatically(): bool
     {
-        return $this->company_id !== null && (bool) Company::whereKey($this->company_id)->value('auto_tickets');
+        return $this->company_id !== null
+            && Company::whereKey($this->company_id)->where('auto_tickets', true)->where('type', CompanyType::Client)->exists();
+    }
+
+    /**
+     * False when the chat belongs to a partner, a supplier or a distributor: tickets never open there by themselves.
+     * A chat with no company yet counts as a client's.
+     */
+    public function isWithClient(): bool
+    {
+        return $this->company_id === null || Company::whereKey($this->company_id)->where('type', CompanyType::Client)->exists();
     }
 
     public function isGroup(): bool

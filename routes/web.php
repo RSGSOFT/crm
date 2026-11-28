@@ -16,12 +16,15 @@ use App\Livewire\Panel\Clients\Index as ClientIndex;
 use App\Livewire\Panel\Contacts\Index as ContactIndex;
 use App\Livewire\Panel\Dashboard;
 use App\Livewire\Panel\Files\Index as FileIndex;
+use App\Livewire\Panel\Groups\Form as GroupForm;
+use App\Livewire\Panel\Groups\Index as GroupIndex;
 use App\Livewire\Panel\Knowledge\Form as KnowledgeForm;
 use App\Livewire\Panel\Knowledge\Index as KnowledgeIndex;
 use App\Livewire\Panel\Login;
 use App\Livewire\Panel\Products\Index as ProductIndex;
 use App\Livewire\Panel\Questions\Form as QuestionForm;
 use App\Livewire\Panel\Questions\Index as QuestionIndex;
+use App\Livewire\Panel\Settings\OurCompany;
 use App\Livewire\Panel\Settings\Tasks;
 use App\Livewire\Panel\Settings\Webhook;
 use App\Livewire\Panel\Tickets\Index as TicketIndex;
@@ -61,6 +64,8 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
         Route::get('/tickets', TicketIndex::class)->name('tickets.index');
         Route::get('/tickets/{ticket}', TicketShow::class)->whereUuid('ticket')->name('tickets.show');
         Route::get('/products', ProductIndex::class)->name('products.index');
+        Route::get('/groups', GroupIndex::class)->name('groups.index');
+        Route::get('/groups/{chat}/edit', GroupForm::class)->whereNumber('chat')->name('groups.edit');
         Route::get('/clients', ClientIndex::class)->name('clients.index');
         Route::get('/clients/create', ClientForm::class)->name('clients.create');
         Route::get('/clients/{company}/edit', ClientForm::class)->whereUuid('company')->name('clients.edit');
@@ -83,6 +88,7 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
         Route::get('/checks/{check}', CheckShow::class)->whereNumber('check')->name('checks.show');
         Route::get('/files', FileIndex::class)->name('files.index');
 
+        Route::get('/settings/company', OurCompany::class)->name('settings.company');
         Route::get('/settings/webhook', Webhook::class)->name('settings.webhook');
         Route::get('/settings/tasks', Tasks::class)->name('settings.tasks');
     });

@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 64ef122 -->
+<!-- last-recorded-commit: 4581ad1 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -597,3 +597,15 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - The owner must run on the server: `php artisan migrate --force`, then `php artisan optimize`; confirmation that migrations ran is awaited. Until clients are ticked, no automatic tickets.
 - Open questions 24-27, 29, 30 in `docs/PRODUCT.md` section 9.
 - E1 (learning mode) needs the owner's go-ahead; real voice check through a real bot not done; no browser check reported.
+
+### Done (midday)
+- Commit `4581ad1` "/newticket: our employee starts tickets from a client's Telegram group", pushed to https://github.com/RSGSOFT/crm.git `main` (`64ef122..4581ad1`, 10 files; 255 tests passed). No schema change. `App\Crm\NewTicketCommand` and job `StartTicketsFromCommand` run after the webhook answers; `IncomingMessage` carries `replyToMessageId`.
+- Rules: only our employees in client chats. Sent as a reply, the batch starts from the message replied to; sent on its own, it takes everything since the last ticket point of the chat (at most 30 messages). Tickets are created at once and announced in the group. If Claude finds nothing or fails, one ticket is still made from the batch. Without a client message the bot says to send the command as a reply. The bot does not answer the command itself.
+
+### Decisions (midday)
+- Answer to question 27 (owner): `/newticket` is the same point as the admin pressing the ticket button; behaviour as above.
+
+### Open items / next steps (midday)
+- Not verified in real Telegram. The bot's privacy mode must be off in @BotFather (or the bot a group admin), otherwise ordinary group messages are not delivered.
+- Open questions 24-26, 29, 30 in `docs/PRODUCT.md` (partner type, client and company profiles, ideas from management news, knowledge from conversations, personal data).
+- The server still needs `php artisan migrate --force` for the earlier commits; E1 (learning mode) and the real bot and voice check remain.

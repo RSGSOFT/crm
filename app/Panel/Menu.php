@@ -31,6 +31,9 @@ final class Menu
         ]];
 
         if ($user->seesBotScreens()) {
+            // Our own groups and what the AI is told about them: not daily work of an operator.
+            $groups[0]['items'][] = self::item(__('RSG groups'), 'panel.groups.index', 'user-group');
+
             $groups[] = [
                 'label' => __('AI bot'),
                 'items' => [
@@ -47,6 +50,7 @@ final class Menu
             $groups[] = [
                 'label' => __('Settings'),
                 'items' => [
+                    self::item(__('Our company'), 'panel.settings.company', 'building-office-2'),
                     self::item(__('Telegram webhook'), 'panel.settings.webhook', 'signal'),
                     self::item(__('Background tasks'), 'panel.settings.tasks', 'clock'),
                 ],

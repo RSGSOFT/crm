@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\CompanyType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,9 +18,11 @@ class Company extends Model
 {
     protected $guarded = [];
 
+    protected $attributes = ['type' => 'client'];
+
     protected function casts(): array
     {
-        return ['auto_created' => 'boolean', 'auto_tickets' => 'boolean'];
+        return ['auto_created' => 'boolean', 'auto_tickets' => 'boolean', 'type' => CompanyType::class];
     }
 
     protected static function booted(): void
