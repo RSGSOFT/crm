@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 7ee8a56 -->
+<!-- last-recorded-commit: 64ef122 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -582,3 +582,18 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - The owner must run on the server after pulling: `php artisan migrate --force`, then `php artisan optimize`. Until then saving a chat as a client chat fails and the sorting task fails every minute; stop-gap: `BOTS_TICKET_AUTO_SORT=false`.
 - Waiting for the owner: confirmation that the migration ran on the server; answers to questions 21-23.
 - E1 (learning mode) needs the owner's go-ahead. Real voice check through a real bot not done; nobody has reported on the screens in a browser.
+
+### Done (morning)
+- Commit `64ef122` "Product catalogue, client products, knowledge by product; tickets by hand unless a client is switched on", pushed to https://github.com/RSGSOFT/crm.git `main` (`7ee8a56..64ef122`, 32 files; 251 tests passed). Four new migration files `2026_11_28_000002`..`000005`; no existing migration edited.
+- Products page `/panel/products` (catalogue; admin edits, others read; a product is switched off, not deleted). Client form section for the client's products. Knowledge documents have a kind (general, about a product, solution) and a product. The ticket agent receives the client's equipment list.
+- `companies.auto_tickets`: the sorting agent works only for clients switched on, starting from the next message after switching on. With the box off, a message joins a hand-made ticket only while it is the chat's single open ticket (executor's choice, owner informed).
+
+### Decisions (morning)
+- Answers to questions 21-23: store product, quantity and location per client; the catalogue is typed in the panel; the admin writes solutions now, the agent will propose them later.
+- Per-client checkbox "create tickets automatically", off by default; when off, tickets only by hand (answer to question 28). Consequence: after the server migrates, automatic tickets stop for every client until the box is ticked.
+- Owner's notes recorded in `docs/PRODUCT.md` section 4d, no code: partner as a third type of company; a client profile written as a prompt and summarised by Claude daily, weekly and monthly; a profile prompt of our own company in settings; the bot gives ideas from news in the management group; `/newticket` from our employee in a group works like the "Create ticket" button; Claude scores 1-10 whether a group is ready for automatic tickets; Claude creates knowledge from conversations (per client and global); data sent to Claude must follow personal-data rules.
+
+### Open items / next steps (morning)
+- The owner must run on the server: `php artisan migrate --force`, then `php artisan optimize`; confirmation that migrations ran is awaited. Until clients are ticked, no automatic tickets.
+- Open questions 24-27, 29, 30 in `docs/PRODUCT.md` section 9.
+- E1 (learning mode) needs the owner's go-ahead; real voice check through a real bot not done; no browser check reported.

@@ -69,6 +69,7 @@ final class TelegramChannel implements Channel
             ),
             addressedToBot: $chatType === ChatType::Private || $this->isAddressedToBot($bot, $message, $text),
             attachments: $attachments,
+            replyToMessageId: isset($message['reply_to_message']['message_id']) ? (string) $message['reply_to_message']['message_id'] : null,
         );
     }
 
