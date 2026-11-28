@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Llm;
 
 use App\Llm\Claude\ClaudeDriver;
+use App\Llm\Privacy\MaskingDriver;
 use Illuminate\Contracts\Container\Container;
 use InvalidArgumentException;
 
@@ -25,7 +26,10 @@ final class LlmManager
             throw new InvalidArgumentException("Unknown LLM driver [{$name}].");
         }
 
-        return $this->container->make($this->drivers[$name]);
+        $driver = $this->container->make($this->drivers[$name]);
+
+        // Phone numbers and tax numbers are hidden from the model and put back in what it returns.
+        return (bool) config('bots.privacy.mask') ? new MaskingDriver($driver) : $driver;
     }
 
     /**

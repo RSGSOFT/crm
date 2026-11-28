@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 4581ad1 -->
+<!-- last-recorded-commit: c4cf173 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -609,3 +609,20 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Not verified in real Telegram. The bot's privacy mode must be off in @BotFather (or the bot a group admin), otherwise ordinary group messages are not delivered.
 - Open questions 24-26, 29, 30 in `docs/PRODUCT.md` (partner type, client and company profiles, ideas from management news, knowledge from conversations, personal data).
 - The server still needs `php artisan migrate --force` for the earlier commits; E1 (learning mode) and the real bot and voice check remain.
+
+### Done (afternoon)
+- Commit `c4cf173` "Company type; RSG groups; descriptions for the AI of a group, a client and our company", pushed to https://github.com/RSGSOFT/crm.git `main` (`4581ad1..c4cf173`, 30 files; 260 tests passed). Three new migration files `2026_11_28_000006`..`000008`; no existing migration edited. No new Claude calls.
+- Company type: `companies.type` (client, partner, supplier, distributor), a select on the company form, a filter and a column in the list. Tickets open by themselves only for clients; for the other types only by hand.
+- RSG groups: page `/panel/groups` and its form (our name for the group, responsible employee, description for the AI); admin edits, CEO reads, operator does not see it. Table `profiles` (brief written by a person; portrait reserved for Claude).
+- "Description for the AI" on the client form; settings page "Our company"; headings to fill in. The ticket agent now reads the client's description together with its equipment.
+- The `claude-api` agent wrote a design proposal for RSG groups (no code), recorded in `docs/PRODUCT.md` section 4e. It flagged that this was outside the agreed order E1 -> E2 -> E3 -> tasks.
+
+### Decisions (afternoon)
+- Answer to question 24 (owner): type field on the company, tickets automatic only for clients.
+- Owner's request: an "RSG groups" menu, like clients but only our own groups, where Claude is told the group's aims, conversations, responsibilities and tasks ("let our AI developer agent develop the idea").
+- Owner: build the groups page now, and the rest of the proposal together with nightly analytics (E2). Claude only proposes a profile change; an admin accepts.
+
+### Open items / next steps (afternoon)
+- The owner must run on the server: `php artisan migrate --force` (covers the earlier commits too); confirmation that migrations ran is awaited.
+- Later steps of the proposal (daily notes, weekly portraits, readiness score 1-10, ideas from management news, knowledge proposals) wait for E2. Questions 26 (where news ideas go), 29 (knowledge from conversations) and 30 (personal data) are open.
+- E1 (learning mode) needs the owner's go-ahead; real bot and voice check not done; no browser check reported.

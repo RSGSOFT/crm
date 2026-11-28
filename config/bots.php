@@ -201,6 +201,12 @@ return [
     /*
     | Tickets: one issue of a client inside a chat.
     */
+    'privacy' => [
+        // Phone numbers and tax numbers (INN, PINFL) are replaced by placeholders in everything sent to the model
+        // and put back in its answers and tool calls. Names are sent as they are.
+        'mask' => (bool) env('BOTS_MASK_PERSONAL_DATA', true),
+    ],
+
     'cases' => [
         // An open ticket with no new message for this many hours is closed by the scheduler.
         'silence_hours' => (int) env('BOTS_CASE_SILENCE_HOURS', 24),
