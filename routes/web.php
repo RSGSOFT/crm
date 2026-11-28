@@ -19,6 +19,7 @@ use App\Livewire\Panel\Files\Index as FileIndex;
 use App\Livewire\Panel\Knowledge\Form as KnowledgeForm;
 use App\Livewire\Panel\Knowledge\Index as KnowledgeIndex;
 use App\Livewire\Panel\Login;
+use App\Livewire\Panel\Products\Index as ProductIndex;
 use App\Livewire\Panel\Questions\Form as QuestionForm;
 use App\Livewire\Panel\Questions\Index as QuestionIndex;
 use App\Livewire\Panel\Settings\Tasks;
@@ -59,6 +60,7 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
         Route::get('/', Dashboard::class)->name('dashboard');
         Route::get('/tickets', TicketIndex::class)->name('tickets.index');
         Route::get('/tickets/{ticket}', TicketShow::class)->whereUuid('ticket')->name('tickets.show');
+        Route::get('/products', ProductIndex::class)->name('products.index');
         Route::get('/clients', ClientIndex::class)->name('clients.index');
         Route::get('/clients/create', ClientForm::class)->name('clients.create');
         Route::get('/clients/{company}/edit', ClientForm::class)->whereUuid('company')->name('clients.edit');

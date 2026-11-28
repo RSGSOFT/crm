@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\KnowledgeKind;
 use App\Enums\KnowledgeStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,13 +18,14 @@ class KnowledgeDocument extends Model
 {
     protected $guarded = [];
 
-    protected $attributes = ['status' => 'draft'];
+    protected $attributes = ['status' => 'draft', 'kind' => 'general'];
 
     protected function casts(): array
     {
         return [
             'meta' => 'array',
             'status' => KnowledgeStatus::class,
+            'kind' => KnowledgeKind::class,
             'archive_requested' => 'boolean',
             'indexed_at' => 'datetime',
         ];
@@ -32,6 +34,14 @@ class KnowledgeDocument extends Model
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);
+    }
+
+    /**
+     * The product the document is about; none for general knowledge.
+     */
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
     }
 
     public function bot(): BelongsTo

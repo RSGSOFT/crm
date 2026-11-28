@@ -96,6 +96,15 @@ class Conversation extends Model
         return ($this->purpose ?? ChatPurpose::Client) === ChatPurpose::Client;
     }
 
+    /**
+     * True when the sorting agent may create tickets in this chat by itself: its client is switched on for that.
+     * A chat with no client, and a client that is not switched on, get tickets only by hand.
+     */
+    public function createsTicketsAutomatically(): bool
+    {
+        return $this->company_id !== null && (bool) Company::whereKey($this->company_id)->value('auto_tickets');
+    }
+
     public function isGroup(): bool
     {
         return $this->chat_type === ChatType::Group;

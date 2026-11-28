@@ -26,6 +26,7 @@ final class Menu
                 self::item(__('Tickets'), 'panel.tickets.index', 'inbox-stack', self::openTickets()),
                 self::item(__('Clients'), 'panel.clients.index', 'building-storefront'),
                 self::item(__('Contacts'), 'panel.contacts.index', 'users'),
+                self::item(__('Products'), 'panel.products.index', 'cube'),
             ],
         ]];
 

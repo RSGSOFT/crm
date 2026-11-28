@@ -8,7 +8,9 @@ use App\Crm\TicketSorter;
 use App\Enums\ChatPurpose;
 use App\Enums\ContactKind;
 use App\Livewire\Panel\Chats\Index as ChatIndex;
+use App\Livewire\Panel\Clients\Form as ClientForm;
 use App\Models\Bot;
+use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationCase;
@@ -36,6 +38,8 @@ class TicketSorterTest extends TestCase
 
     private Conversation $chat;
 
+    private Company $client;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -44,8 +48,10 @@ class TicketSorterTest extends TestCase
 
         $this->bot = Bot::factory()->withPublishedPrompt()->create(['username' => 'test_bot']);
         Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
+        $this->client = Company::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'Korzinka', 'auto_tickets' => true]);
         $this->chat = Conversation::factory()->group()->create([
             'bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'title' => 'Korzinka support', 'purpose' => ChatPurpose::Client,
+            'company_id' => $this->client->id,
         ]);
     }
 
@@ -101,7 +107,7 @@ class TicketSorterTest extends TestCase
     {
         $foreign = ConversationCase::create([
             'workspace_id' => $this->bot->workspace_id, 'bot_id' => $this->bot->id,
-            'conversation_id' => Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'purpose' => ChatPurpose::Client])->id,
+            'conversation_id' => Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'purpose' => ChatPurpose::Client, 'company_id' => $this->client->id])->id,
             'status' => 'open', 'topic' => 'Other chat', 'started_at' => now(),
         ]);
         $ticket = ConversationCase::create([
@@ -193,7 +199,7 @@ class TicketSorterTest extends TestCase
         $admin = User::factory()->create();
         $admin->workspaces()->attach($this->bot->workspace_id, ['role' => 'admin']);
         $this->actingAs($admin);
-        Livewire::test(ChatIndex::class)->call('edit', $group->id)->set('editPurpose', 'client')->call('save')->assertHasNoErrors();
+        Livewire::test(ChatIndex::class)->call('edit', $group->id)->set('editPurpose', 'client')->set('editCompany', (string) $this->client->id)->call('save')->assertHasNoErrors();
         $this->assertSame(0, app(TicketSorter::class)->sortWaiting());
 
         $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 2, $new));
@@ -205,5 +211,47 @@ class TicketSorterTest extends TestCase
         config(['bots.cases.auto_sort' => true]);
         $this->assertSame(1, app(TicketSorter::class)->sortWaiting());
         $this->assertSame(['Касса зависла'], ConversationCase::sole()->messages()->where('role', 'user')->get()->map->displayText()->all());
+    }
+
+    public function test_a_client_that_is_not_switched_on_gets_tickets_only_by_hand(): void
+    {
+        $this->fakeProviders([$this->claudeToolUse('sort_messages', ['tickets' => [['title' => 'Kassa', 'description' => 'Kassa qotdi.', 'messages' => [1]]]])]);
+        $this->client->update(['auto_tickets' => false]);
+
+        $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 1, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Сейчас посмотрю', 2, self::GROUP + self::STAFF));
+        $this->travel(1)->minutes();
+
+        $this->assertSame(0, app(TicketSorter::class)->sortWaiting());
+        $this->assertFalse(app(TicketSorter::class)->sort($this->chat->fresh()));
+        $this->assertSame([], $this->claudeRequests(), 'Nothing is sent to the model for this client.');
+        $this->assertSame(0, ConversationCase::count(), 'Messages are only recorded.');
+
+        // A ticket a person opened collects what is written next, while it is the only open one.
+        $ticket = ConversationCase::create([
+            'workspace_id' => $this->bot->workspace_id, 'bot_id' => $this->bot->id, 'conversation_id' => $this->chat->id,
+            'status' => 'open', 'topic' => 'Kassa qotdi', 'started_at' => now(), 'last_message_at' => now(),
+        ]);
+        $this->postUpdate($this->bot, $this->telegramUpdate('Всё ещё висит', 3, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Перезагрузите', 4, self::GROUP + self::STAFF));
+
+        $this->assertSame(2, $ticket->messages()->count());
+        $this->assertNotNull($ticket->fresh()->first_staff_reply_at);
+
+        // Switched on in the client form: the agent starts from the next message, not from the old ones.
+        $admin = User::factory()->create();
+        $admin->workspaces()->attach($this->bot->workspace_id, ['role' => 'admin']);
+        $this->actingAs($admin);
+        Livewire::test(ClientForm::class, ['company' => $this->client->uuid])
+            ->assertSee('Create tickets automatically')
+            ->set('autoTickets', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertTrue($this->client->fresh()->auto_tickets);
+        $this->assertSame(Message::max('id'), $this->chat->fresh()->sorted_until_message_id);
+        $this->travel(1)->minutes();
+        $this->assertSame(0, app(TicketSorter::class)->sortWaiting());
+        $this->assertSame([], $this->claudeRequests());
     }
 }

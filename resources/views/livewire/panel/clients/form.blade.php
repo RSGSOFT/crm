@@ -37,6 +37,11 @@
             <x-ui.field :label="__('Notes')" for="client-notes" error="notes" class="sm:col-span-2">
                 <x-ui.textarea id="client-notes" wire:model="notes" maxlength="5000" error="notes" />
             </x-ui.field>
+
+            <div class="sm:col-span-2">
+                <x-ui.checkbox wire:model="autoTickets" :label="__('Create tickets automatically')"
+                               :description="__('On: Claude sorts the messages of this client\'s chats into tickets every minute and the bot tells the chat about each new ticket. Off: messages are only recorded, and a ticket appears when a person presses Start ticket or Create ticket.')" />
+            </div>
         </div>
     </x-ui.card>
 
@@ -54,6 +59,43 @@
                 </x-ui.repeater.row>
             @endforeach
         </x-ui.repeater>
+    </x-ui.card>
+
+    <x-ui.card :title="__('Products the client has')"
+               :description="__('Chosen from the Products catalogue. The ticket agent reads this list to name the device a message is about.')">
+        @if ($catalogue === [])
+            <x-ui.empty>{{ __('The catalogue is empty. Add products on the Products page first.') }}</x-ui.empty>
+        @else
+            <x-ui.repeater add="addProduct" :add-label="__('Add a product')" :empty="__('No products yet.')">
+                @foreach ($products as $index => $row)
+                    <x-ui.repeater.row wire:key="product-{{ $index }}" remove="removeProduct({{ $index }})" :remove-label="__('Remove')">
+                        <x-ui.field :label="__('Product')" for="product-{{ $index }}-product" error="products.{{ $index }}.product" required>
+                            <x-ui.select id="product-{{ $index }}-product" wire:model="products.{{ $index }}.product" error="products.{{ $index }}.product">
+                                <option value="">{{ __('Choose a product') }}</option>
+                                @foreach ($catalogue as $value => $label)
+                                    <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </x-ui.select>
+                        </x-ui.field>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <x-ui.field :label="__('Quantity')" for="product-{{ $index }}-quantity" error="products.{{ $index }}.quantity" required>
+                                <x-ui.input id="product-{{ $index }}-quantity" type="number" min="1" wire:model="products.{{ $index }}.quantity" error="products.{{ $index }}.quantity" />
+                            </x-ui.field>
+
+                            <x-ui.field :label="__('Location')" for="product-{{ $index }}-location" error="products.{{ $index }}.location">
+                                <x-ui.select id="product-{{ $index }}-location" wire:model="products.{{ $index }}.location" error="products.{{ $index }}.location">
+                                    <option value="">{{ __('The client as a whole') }}</option>
+                                    @foreach ($locations as $position => $location)
+                                        <option value="{{ $position }}">{{ filled($location['name'] ?? '') ? $location['name'] : __('Location :n', ['n' => $position + 1]) }}</option>
+                                    @endforeach
+                                </x-ui.select>
+                            </x-ui.field>
+                        </div>
+                    </x-ui.repeater.row>
+                @endforeach
+            </x-ui.repeater>
+        @endif
     </x-ui.card>
 
     @if ($company)

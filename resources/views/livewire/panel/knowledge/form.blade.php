@@ -33,6 +33,26 @@
                 <x-ui.input id="document-title" wire:model="title" maxlength="255" required error="title" />
             </x-ui.field>
 
+            <x-ui.field :label="__('What the document is')" for="document-kind" error="kind" required>
+                <x-ui.select id="document-kind" wire:model.live="kind" error="kind">
+                    @foreach ($kinds as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </x-ui.select>
+            </x-ui.field>
+
+            @if ($kind !== 'general')
+                <x-ui.field :label="__('Product')" for="document-product" error="product" required
+                            :hint="$kind === 'solution' ? __('Write the solution as: the signs, the cause, what to do. Name the product in the title too: the bot searches by the title.') : __('Name the product in the title too: the bot searches by the title.')">
+                    <x-ui.select id="document-product" wire:model="product" error="product">
+                        <option value="">{{ __('Choose a product') }}</option>
+                        @foreach ($products as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </x-ui.select>
+                </x-ui.field>
+            @endif
+
             <x-ui.field :label="__('Text')" for="document-content" error="content" class="sm:col-span-2" :hint="$textHint" required>
                 <x-ui.textarea id="document-content" size="lg" rows="20" wire:model="content" maxlength="200000" required error="content" />
             </x-ui.field>

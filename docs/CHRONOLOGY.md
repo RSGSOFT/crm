@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 8f05ab9 -->
+<!-- last-recorded-commit: 7ee8a56 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -567,3 +567,18 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - The "update" item is closed.
 - Not verified: real Telegram bot and real voice check; nobody has opened the screens in a browser.
 - E1 (learning mode) needs the owner's go-ahead. Conversation language per chat is only a note; public ticket page not built.
+
+### Done (after midnight)
+- The owner pasted a production error from the server (MySQL, database `rservice_db`): "Unknown column 'sorted_until_message_id'" when saving a chat as a client chat. This is the first sign that the project is already installed on a server with real data; the docs had said no server was installed.
+- Cause (executor's mistake): on 2026-11-27 and 2026-11-28 new columns were written into the original create-table migrations, which an installed server never runs again (this applies to the `tickets_from_message_id` and `sorted_until_message_id` entries above, which say "server not installed yet").
+- Commit `7ee8a56` "Add a catch-up migration for databases installed from earlier versions", pushed to https://github.com/RSGSOFT/crm.git `main` (`8f05ab9..7ee8a56`, 4 files). New migration `2026_11_28_000001_catch_up_installed_databases` adds every possibly missing column behind `hasColumn` checks: `conversations.tickets_from_message_id` and `sorted_until_message_id`; `companies.legal_name`, `inn`, `description`, `auto_created`; `uuid` on `companies` and `conversation_cases` with backfill and a unique index. The original conversations migration was returned to the form the server already ran.
+- Checked on an old-shaped SQLite database (columns added, uuids filled, second run did nothing); 246 tests passed. Not run on MySQL: the server will be the first.
+
+### Decisions (after midnight)
+- From now on every schema change is a new migration file; existing migrations are never edited.
+- New owner requirement, recorded in `docs/PRODUCT.md` section 4c, no code: the client form needs a list of products chosen from the system's products; knowledge must include product information and problem solutions. A proposal is recorded there (product catalogue, client's products, knowledge linked to a product). Open questions 21-23 are in `docs/PRODUCT.md` section 9.
+
+### Open items / next steps (after midnight)
+- The owner must run on the server after pulling: `php artisan migrate --force`, then `php artisan optimize`. Until then saving a chat as a client chat fails and the sorting task fails every minute; stop-gap: `BOTS_TICKET_AUTO_SORT=false`.
+- Waiting for the owner: confirmation that the migration ran on the server; answers to questions 21-23.
+- E1 (learning mode) needs the owner's go-ahead. Real voice check through a real bot not done; nobody has reported on the screens in a browser.

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Livewire\Panel\Knowledge;
 
+use App\Enums\KnowledgeKind;
 use App\Enums\KnowledgeStatus;
 use App\Models\Bot;
 use App\Models\KnowledgeDocument;
+use App\Models\Product;
 use App\Panel\BotScreens;
 use App\Panel\KnowledgePresenter;
 use App\Panel\WorkspaceScope;
@@ -34,6 +36,12 @@ class Form extends Component
 
     public string $content = '';
 
+    /** General knowledge, about a product, or the solution of a problem. */
+    public string $kind = 'general';
+
+    /** The product the document is about; empty for general knowledge. */
+    public string $product = '';
+
     public ?string $notice = null;
 
     public function mount(?int $document = null): void
@@ -56,6 +64,8 @@ class Form extends Component
         $this->bot = (string) $record->bot_id;
         $this->title = (string) $record->title;
         $this->content = (string) $record->content;
+        $this->kind = $record->kind->value;
+        $this->product = (string) ($record->product_id ?? '');
     }
 
     public function save(): void
@@ -70,11 +80,22 @@ class Form extends Component
             'bot' => $document === null ? ['required', Rule::in(array_map('strval', array_keys(BotScreens::teachable())))] : [],
             'title' => ['required', 'string', 'max:255'],
             'content' => ['required', 'string', 'max:200000'],
+            'kind' => ['required', Rule::enum(KnowledgeKind::class)],
+            // A product of another workspace is refused even if its id is posted by hand.
+            'product' => [
+                Rule::requiredIf($this->kind !== KnowledgeKind::General->value),
+                'nullable',
+                Rule::in(array_map('strval', array_keys($this->products($document)))),
+            ],
         ], [
+            'kind.enum' => __('Choose one of the listed values.'),
+            'product.in' => __('Choose a product from the list.'),
             'required' => __('This field is required.'),
             'max' => __('At most :max characters.'),
             'bot.in' => __('Choose one of the listed values.'),
         ]);
+
+        $about = ['kind' => $this->kind, 'product_id' => $this->kind === KnowledgeKind::General->value || $this->product === '' ? null : (int) $this->product];
 
         if ($document === null) {
             $bot = Bot::findOrFail((int) $this->bot);
@@ -88,7 +109,7 @@ class Form extends Component
                 'content' => $this->content,
                 'source_type' => 'text',
                 'created_by' => WorkspaceScope::user()?->id,
-            ]);
+            ] + $about);
 
             session()->flash('notice', __('Saved as a draft. The bot uses it after "Make live" on its Teach page.'));
 
@@ -97,7 +118,7 @@ class Form extends Component
             return;
         }
 
-        $changes = ['title' => $this->title, 'content' => $this->content];
+        $changes = ['title' => $this->title, 'content' => $this->content] + $about;
 
         // Editing a removed document brings it back as a draft for the next release.
         if ($document->status === KnowledgeStatus::Archived) {
@@ -133,7 +154,31 @@ class Form extends Component
             'document' => $document,
             'bots' => $document === null ? BotScreens::teachable() : [$document->bot_id => (string) $document->bot?->name],
             'canDelete' => $document !== null && KnowledgePresenter::canDelete($document),
+            'kinds' => KnowledgeKind::options(),
+            'products' => $this->products($document),
         ])->title($document === null ? __('New knowledge document') : __('Knowledge'));
+    }
+
+    /**
+     * Products the document can be about: those of the workspace of its bot (of the chosen bot for a new one).
+     *
+     * @return array<int, string>
+     */
+    private function products(?KnowledgeDocument $document): array
+    {
+        $workspaceId = $document?->workspace_id
+            ?? (ctype_digit($this->bot) && array_key_exists((int) $this->bot, BotScreens::teachable()) ? Bot::whereKey((int) $this->bot)->value('workspace_id') : null);
+
+        if ($workspaceId === null) {
+            return [];
+        }
+
+        return WorkspaceScope::apply(Product::query())
+            ->where('workspace_id', $workspaceId)
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (Product $product): array => [$product->id => $product->fullName()])
+            ->all();
     }
 
     /**

@@ -95,34 +95,48 @@ final class TicketTracker
     }
 
     /**
-     * With the sorting agent on, a message of the client waits for the agent. Our own message joins a ticket
-     * at once only when there is no doubt: nothing is waiting and the chat has exactly one open ticket.
+     * The sorting agent is on for the platform. Whether it creates tickets in this chat is set per client.
+     *
+     * Client switched on: a message of the client waits for the agent; our own message joins a ticket at once
+     * only when there is no doubt (nothing is waiting and the chat has exactly one open ticket).
+     *
+     * Client not switched on (or the chat has no client): nothing is created by itself. A message joins the
+     * ticket a person opened only while the chat has exactly one open ticket.
      */
     private function fileForSorter(Conversation $conversation, Message $message): void
     {
         $contact = $message->contact_id === null ? null : Contact::find($message->contact_id);
+        $ours = $message->role === MessageRole::Assistant || (bool) $contact?->isStaff();
 
-        if ($message->role !== MessageRole::Assistant && ! $contact?->isStaff()) {
-            return;
+        if ($conversation->createsTicketsAutomatically()) {
+            if (! $ours) {
+                return;
+            }
+
+            $waiting = Message::where('conversation_id', $conversation->id)
+                ->where('id', '>', (int) $conversation->sorted_until_message_id)
+                ->whereNull('case_id')
+                ->exists();
+
+            if ($waiting) {
+                return;
+            }
         }
-
-        $waiting = Message::where('conversation_id', $conversation->id)
-            ->where('id', '>', (int) $conversation->sorted_until_message_id)
-            ->whereNull('case_id')
-            ->exists();
 
         $open = ConversationCase::where('conversation_id', $conversation->id)->where('status', CaseStatus::Open)->limit(2)->get();
 
-        if ($waiting || $open->count() !== 1) {
+        if ($open->count() !== 1) {
             return;
         }
 
         $ticket = $open->first();
         $now = now();
 
-        $ticket->first_reply_at ??= $now;
+        if ($ours) {
+            $ticket->first_reply_at ??= $now;
+        }
 
-        if ($message->role !== MessageRole::Assistant) {
+        if ($ours && $message->role !== MessageRole::Assistant) {
             $ticket->first_staff_reply_at ??= $now;
             $ticket->assigned_contact_id ??= $contact?->id;
         }

@@ -41,7 +41,8 @@ final class TicketSorter
         You sort a customer chat of a service desk into tickets. One ticket is one subject: one problem or one request of the customer.
 
         You get the tickets that are open in this chat and new numbered messages written by the customer's people,
-        the company's own employees and its assistant.
+        the company's own employees and its assistant. Sometimes you also get client_equipment: what this customer has.
+        Use it to name the device a message is about; never add a device the messages do not point to.
 
         For the new messages decide:
         - they continue an open ticket: give its id in existing_ticket. Messages about the same problem, and answers
@@ -90,6 +91,8 @@ final class TicketSorter
         $chats = Conversation::query()
             ->where('source', ConversationSource::Live)
             ->where('purpose', ChatPurpose::Client)
+            // Only clients switched on for automatic tickets; everyone else gets tickets by hand.
+            ->whereHas('company', fn (Builder $query) => $query->where('auto_tickets', true))
             ->whereHas('messages', fn (Builder $query) => $this->waiting($query)
                 ->whereRaw('messages.id > coalesce(conversations.sorted_until_message_id, 0)'))
             ->orderBy('id')
@@ -116,6 +119,10 @@ final class TicketSorter
      */
     public function sort(Conversation $chat): bool
     {
+        if (! $chat->createsTicketsAutomatically()) {
+            return false;
+        }
+
         $messages = $this->waiting(Message::query())
             ->where('conversation_id', $chat->id)
             ->where('id', '>', (int) $chat->sorted_until_message_id)
@@ -145,7 +152,7 @@ final class TicketSorter
         $open = ConversationCase::where('conversation_id', $chat->id)->where('status', CaseStatus::Open)->orderBy('id')->limit(20)->get();
 
         try {
-            $decisions = $this->ask($open, $messages);
+            $decisions = $this->ask($chat, $open, $messages);
         } catch (LlmException|TicketDraftFailed $exception) {
             report($exception);
 
@@ -197,14 +204,14 @@ final class TicketSorter
      * @throws LlmException
      * @throws TicketDraftFailed
      */
-    private function ask(Collection $open, Collection $messages): array
+    private function ask(Conversation $chat, Collection $open, Collection $messages): array
     {
         $messages = $messages->values();
 
         $response = $this->llm->driver()->chat(new LlmRequest(
             model: (string) config('bots.cases.draft_model'),
             system: [new SystemBlock(self::INSTRUCTIONS, cacheBreakpoint: true)],
-            messages: [LlmMessage::user($this->material($open, $messages))],
+            messages: [LlmMessage::user($this->material($chat, $open, $messages))],
             tools: [new ToolDefinition(self::TOOL, 'Record which ticket each new message belongs to.', [
                 'type' => 'object',
                 'properties' => [
@@ -288,7 +295,7 @@ final class TicketSorter
      * @param  Collection<int, ConversationCase>  $open
      * @param  Collection<int, Message>  $messages
      */
-    private function material(Collection $open, Collection $messages): string
+    private function material(Conversation $chat, Collection $open, Collection $messages): string
     {
         $tickets = $open->map(function (ConversationCase $ticket): string {
             $recent = $ticket->messages()->with('contact')->orderByDesc('id')->limit(5)->get()->reverse()
@@ -305,7 +312,10 @@ final class TicketSorter
         $new = $messages->map(fn (Message $message, int $index): string => '<message n="'.($index + 1).'" from="'.$this->from($message).'">'
             ."\n".mb_substr($message->displayText(), 0, 1500)."\n".'</message>')->implode("\n\n");
 
-        return '<open_tickets>'."\n".($tickets === '' ? 'none' : $tickets)."\n".'</open_tickets>'
+        $equipment = ClientEquipment::lines($chat->company_id);
+
+        return ($equipment === '' ? '' : '<client_equipment>'."\n".$equipment."\n".'</client_equipment>'."\n\n")
+            .'<open_tickets>'."\n".($tickets === '' ? 'none' : $tickets)."\n".'</open_tickets>'
             ."\n\n".'<new_messages>'."\n".$new."\n".'</new_messages>';
     }
 

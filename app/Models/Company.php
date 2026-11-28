@@ -19,7 +19,7 @@ class Company extends Model
 
     protected function casts(): array
     {
-        return ['auto_created' => 'boolean'];
+        return ['auto_created' => 'boolean', 'auto_tickets' => 'boolean'];
     }
 
     protected static function booted(): void
@@ -45,6 +45,14 @@ class Company extends Model
     public function locations(): HasMany
     {
         return $this->hasMany(CompanyLocation::class);
+    }
+
+    /**
+     * What the client has: products of the catalogue with a quantity and a shop.
+     */
+    public function products(): HasMany
+    {
+        return $this->hasMany(CompanyProduct::class);
     }
 
     public function conversations(): HasMany
