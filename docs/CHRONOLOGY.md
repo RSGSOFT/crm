@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: dcc6b65 -->
+<!-- last-recorded-commit: 3c77360 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -639,3 +639,23 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Limits told to the owner: a bare nine-digit local phone without a word like "tel" before it is not hidden (it could be a price); addresses and names in text are not hidden; voice audio goes to NeuronAI unmasked; masking was not tried against the real Claude API ("test" would cover one call). Whether clients must be told or asked for consent is the owner's decision and is open.
 - The server needs `php artisan migrate --force` for the earlier commits.
 - E1 (learning mode) and E2 (nightly analytics, with the profile steps) remain; real bot and voice check not done; no browser check reported.
+
+### Done (night)
+- Commit `3c77360` "Learning mode; working hours for tickets; image reader (AnyDesk, payments); video transcription", pushed to https://github.com/RSGSOFT/crm.git `main` (`dcc6b65..3c77360`, 44 files; 278 tests passed). Four new migration files `2026_11_28_000009`..`000012`.
+- Learning mode (E1): bot setting "what the bot does" (answering by default, or learning) and the teaching group chat id. In learning mode a client's private message is not sent to the model; the question goes to the teaching group, and the client is told once an hour that a specialist will answer. A teacher's reply (our employees only, text only) is passed on by the bot. In groups the bot only records; "is it solved?" is not asked. Question-answer pairs are stored (`teaching_relays`) for the later self-teaching step.
+- Working time for tickets: a ticket is counted from a working hour (`conversation_cases.work_started_at`); answer times on ticket pages are in working time; the "ticket created" message names the exact day and hour when the ticket is made outside working time. Default Monday-Saturday 9:00-18:00 Tashkent, set in `.env`. "Is it solved?" is not asked outside working days and hours.
+- Image reader: `App\Vision\ImageReader` (kinds `anydesk`, `payment`, `other`; model Haiku), a per-company checkbox (off by default), the reading is saved with the message and shown as text. An AnyDesk ID read from a picture goes to the same group as a reply.
+- Video: Telegram video, video notes and audio files go through the same transcription as voice.
+
+### Decisions (night)
+- The owner said "ok" to the previous stage; the executor took it as the go-ahead for E1 (learning mode).
+- Our own employees still get model answers in private chats while learning mode is on (executor's decision, owner informed).
+- Working-time rules are the executor's reading of the owner's words.
+- Owner's requirements for pictures: in client groups an AnyDesk picture gives the ID to the group; other kinds need teaching; clients also send payment screenshots from a phone; "for image use haiku"; the first tool is AnyDesk. Owner's answers: the ID goes to the same group as a reply; reading is a per-company switch, off by default.
+- Owner: the audio model can also transcribe video.
+
+### Open items / next steps (night)
+- The owner must run on the server: `php artisan migrate --force`; confirmation is awaited.
+- Not built: the teachable list of image types and the queue of unrecognised pictures (step 2); what to do with a payment screenshot beyond recording it.
+- Not verified: nothing above was tried with real Telegram, real Claude or real NeuronAI; NeuronAI accepting Telegram video files is unknown; no browser check reported.
+- Next: nightly analytics (E2) with profile steps and knowledge from teacher answers; HRD reports (E3).
