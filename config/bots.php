@@ -176,6 +176,9 @@ return [
         'max_images' => (int) env('BOTS_VISION_MAX_IMAGES', 3),
         // The model that reads clients' pictures (AnyDesk ID, what is on the picture) and seconds for one reading.
         'reader_model' => env('BOTS_IMAGE_READER_MODEL', 'claude-haiku-5-5'),
+        // On: every picture of every real chat is read and described, as voice messages are turned into text.
+        // Off: only the pictures of clients switched on for it in their form. Each picture is one paid call.
+        'read_all' => (bool) env('BOTS_READ_ALL_IMAGES', true),
         'reader_timeout' => (int) env('BOTS_IMAGE_READER_TIMEOUT', 20),
     ],
 
@@ -221,6 +224,13 @@ return [
         // Phone numbers and tax numbers (INN, PINFL) are replaced by placeholders in everything sent to the model
         // and put back in its answers and tool calls. Names are sent as they are.
         'mask' => (bool) env('BOTS_MASK_PERSONAL_DATA', true),
+    ],
+
+    'positions' => [
+        // The model that proposes the description of a position when a person asks for it.
+        'model' => env('BOTS_POSITION_MODEL', 'claude-haiku-5-5'),
+        'timeout' => (int) env('BOTS_POSITION_TIMEOUT', 25),
+        'max_tokens' => (int) env('BOTS_POSITION_MAX_TOKENS', 1500),
     ],
 
     'employees' => [

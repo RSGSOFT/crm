@@ -23,6 +23,8 @@ use App\Livewire\Panel\Groups\Index as GroupIndex;
 use App\Livewire\Panel\Knowledge\Form as KnowledgeForm;
 use App\Livewire\Panel\Knowledge\Index as KnowledgeIndex;
 use App\Livewire\Panel\Login;
+use App\Livewire\Panel\Positions\Form as PositionForm;
+use App\Livewire\Panel\Positions\Index as PositionIndex;
 use App\Livewire\Panel\Products\Index as ProductIndex;
 use App\Livewire\Panel\Questions\Form as QuestionForm;
 use App\Livewire\Panel\Questions\Index as QuestionIndex;
@@ -70,6 +72,9 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
         Route::get('/groups/{chat}/edit', GroupForm::class)->whereNumber('chat')->name('groups.edit');
         Route::get('/employees', EmployeeIndex::class)->name('employees.index');
         Route::get('/employees/{contact}', EmployeeForm::class)->whereNumber('contact')->name('employees.edit');
+        Route::get('/positions', PositionIndex::class)->name('positions.index');
+        Route::get('/positions/create', PositionForm::class)->name('positions.create');
+        Route::get('/positions/{position}/edit', PositionForm::class)->whereNumber('position')->name('positions.edit');
         Route::get('/clients', ClientIndex::class)->name('clients.index');
         Route::get('/clients/create', ClientForm::class)->name('clients.create');
         Route::get('/clients/{company}/edit', ClientForm::class)->whereUuid('company')->name('clients.edit');

@@ -42,7 +42,7 @@ class NewTicketCommandTest extends TestCase
         config(['bots.cases.auto_sort' => true]);
 
         $this->bot = Bot::factory()->withPublishedPrompt()->create(['username' => 'test_bot']);
-        Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
+        Contact::factory()->takingTickets()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
         $this->chat = Conversation::factory()->group()->create([
             'bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'title' => 'Korzinka support', 'purpose' => ChatPurpose::Client,
         ]);

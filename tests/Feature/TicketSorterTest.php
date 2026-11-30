@@ -47,7 +47,7 @@ class TicketSorterTest extends TestCase
         config(['bots.cases.auto_sort' => true, 'bots.cases.sort_quiet_seconds' => 30, 'bots.cases.sort_fallback_minutes' => 10]);
 
         $this->bot = Bot::factory()->withPublishedPrompt()->create(['username' => 'test_bot']);
-        Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
+        Contact::factory()->takingTickets()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
         $this->client = Company::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'Korzinka', 'auto_tickets' => true]);
         $this->chat = Conversation::factory()->group()->create([
             'bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'title' => 'Korzinka support', 'purpose' => ChatPurpose::Client,

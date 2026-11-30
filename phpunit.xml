@@ -21,6 +21,7 @@
         <env name="APP_ENV" value="testing"/>
         <env name="APP_LOCALE" value="en"/>
         <env name="BOTS_TICKET_AUTO_SORT" value="false"/>
+        <env name="BOTS_READ_ALL_IMAGES" value="false"/>
         <!-- Tests must not depend on the hour they run at: open every day, all day. Tests of working hours set their own. -->
         <env name="BOTS_WORK_DAYS" value="1,2,3,4,5,6,7"/>
         <env name="BOTS_WORK_FROM" value="00:00"/>

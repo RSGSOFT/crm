@@ -34,6 +34,7 @@ final class Menu
             // Our own groups and our employees, and what the AI is told about them: not daily work of an operator.
             $groups[0]['items'][] = self::item(__('RSG groups'), 'panel.groups.index', 'user-group');
             $groups[0]['items'][] = self::item(__('Employees'), 'panel.employees.index', 'identification');
+            $groups[0]['items'][] = self::item(__('Positions'), 'panel.positions.index', 'briefcase');
         }
 
         if ($user->seesBotScreens()) {

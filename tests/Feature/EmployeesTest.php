@@ -8,6 +8,7 @@ use App\Crm\EmployeeNotes;
 use App\Enums\ChatPurpose;
 use App\Enums\ContactKind;
 use App\Livewire\Panel\Employees\Form as EmployeeForm;
+use App\Livewire\Panel\Employees\Index as EmployeeIndex;
 use App\Models\Bot;
 use App\Models\Contact;
 use App\Models\Conversation;
@@ -172,6 +173,58 @@ class EmployeesTest extends TestCase
             ->set('role', 'operator')->call('saveAccess')->assertHasErrors('role')
             ->call('removeAccess')->assertHasErrors('email');
         $this->assertSame('admin', $admin->fresh()->role($this->bot->workspace_id)?->value);
+    }
+
+    public function test_an_admin_gives_access_from_the_list_with_an_email_a_role_and_a_password_they_choose(): void
+    {
+        $admin = $this->member('admin');
+        $this->actingAs($admin);
+
+        $this->get('/panel/employees')->assertOk()->assertSee('Give access');
+
+        // A new login needs a password, and a short one is refused.
+        Livewire::test(EmployeeIndex::class)
+            ->call('openAccess', $this->aziz->id)
+            ->assertSee('Access to the CRM: Aziz')
+            ->set('accessEmail', ' Aziz@Example.test ')
+            ->set('accessRole', 'operator')
+            ->call('saveAccess')
+            ->assertHasErrors('accessPassword')
+            ->set('accessPassword', 'short')
+            ->call('saveAccess')
+            ->assertHasErrors('accessPassword')
+            ->set('accessPassword', 'chosen-by-admin-1')
+            ->call('saveAccess')
+            ->assertHasNoErrors()
+            ->assertSet('accessFor', null)
+            ->assertSet('accessPassword', '')
+            ->assertSee('access saved');
+
+        $user = User::where('email', 'aziz@example.test')->sole();
+        $this->assertTrue(Hash::check('chosen-by-admin-1', $user->password));
+        $this->assertSame($user->id, $this->aziz->fresh()->user_id);
+        $this->assertSame('operator', $user->role($this->bot->workspace_id)?->value);
+
+        // Later: another role, the password stays unless a new one is typed.
+        Livewire::test(EmployeeIndex::class)->call('openAccess', $this->aziz->id)
+            ->assertSet('accessEmail', 'aziz@example.test')
+            ->set('accessRole', 'head')->call('saveAccess')->assertHasNoErrors();
+        $this->assertSame('head', $user->fresh()->role($this->bot->workspace_id)?->value);
+        $this->assertTrue(Hash::check('chosen-by-admin-1', $user->fresh()->password));
+
+        Livewire::test(EmployeeIndex::class)->call('openAccess', $this->aziz->id)->set('accessPassword', 'another-one-22')->call('saveAccess')->assertHasNoErrors();
+        $this->assertTrue(Hash::check('another-one-22', $user->fresh()->password));
+
+        // One login is one employee.
+        $bob = Contact::factory()->create(['bot_id' => $this->bot->id, 'first_name' => 'Bob', 'kind' => ContactKind::Staff]);
+        Livewire::test(EmployeeIndex::class)->call('openAccess', $bob->id)
+            ->set('accessEmail', 'aziz@example.test')->set('accessPassword', 'whatever-123')->call('saveAccess')->assertHasErrors('accessEmail');
+        $this->assertNull($bob->fresh()->user_id);
+
+        // Only an admin opens this window.
+        $this->actingAs($this->member('head'));
+        $this->get('/panel/employees')->assertOk()->assertDontSee('Give access');
+        Livewire::test(EmployeeIndex::class)->call('openAccess', $bob->id)->assertForbidden();
     }
 
     public function test_every_evening_the_model_writes_the_note_again_from_new_conversations(): void

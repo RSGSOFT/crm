@@ -78,7 +78,10 @@ final class TicketTracker
                     if ($ticket !== null) {
                         $ticket->first_reply_at ??= $now;
                         $ticket->first_staff_reply_at ??= $now;
-                        $ticket->assigned_contact_id ??= $contact->id;
+
+                        if ($contact->takesTickets()) {
+                            $ticket->assigned_contact_id ??= $contact->id;
+                        }
                     }
                 } else {
                     $ticket ??= $this->open($conversation, $contact, $message);
@@ -139,7 +142,10 @@ final class TicketTracker
 
         if ($ours && $message->role !== MessageRole::Assistant) {
             $ticket->first_staff_reply_at ??= $now;
-            $ticket->assigned_contact_id ??= $contact?->id;
+
+            if ($contact?->takesTickets()) {
+                $ticket->assigned_contact_id ??= $contact->id;
+            }
         }
 
         $ticket->last_message_at = $now;
@@ -170,10 +176,21 @@ final class TicketTracker
         $ticket->update([
             'first_reply_at' => $earliest($ticket->first_reply_at, $answers->first()?->created_at),
             'first_staff_reply_at' => $earliest($ticket->first_staff_reply_at, $staffAnswer?->created_at),
-            'assigned_contact_id' => $ticket->assigned_contact_id ?? $staffAnswer?->contact_id,
+            'assigned_contact_id' => $ticket->assigned_contact_id ?? $this->ownerAmong($answers),
             'last_message_at' => max($ticket->last_message_at, $messages->last()->created_at),
             'summary' => filled($description) ? mb_substr((string) $description, 0, self::DESCRIPTION_LENGTH) : $ticket->summary,
         ]);
+    }
+
+    /**
+     * Who becomes the owner of a ticket by answering in it: the first of ours whose position takes tickets.
+     * An answer of anyone else of ours counts as an answer, not as taking the ticket.
+     *
+     * @param  Collection<int, Message>  $answers  our messages of the ticket, oldest first, with the contact loaded
+     */
+    private function ownerAmong(Collection $answers): ?int
+    {
+        return $answers->first(fn (Message $message): bool => $message->role !== MessageRole::Assistant && (bool) $message->contact?->takesTickets())?->contact_id;
     }
 
     /**
@@ -237,7 +254,7 @@ final class TicketTracker
                 'opened_by_contact_id' => $first->contact_id,
                 'company_id' => $conversation->company_id,
                 'company_location_id' => $conversation->company_location_id,
-                'assigned_contact_id' => $staffAnswer?->contact_id,
+                'assigned_contact_id' => $this->ownerAmong($answers),
                 'status' => CaseStatus::Open,
                 'topic' => mb_substr($title, 0, self::TITLE_LENGTH),
                 'summary' => filled($description) ? mb_substr((string) $description, 0, self::DESCRIPTION_LENGTH) : null,

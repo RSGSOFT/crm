@@ -7,6 +7,7 @@ namespace App\Livewire\Panel\Employees;
 use App\Enums\ContactKind;
 use App\Enums\WorkspaceRole;
 use App\Models\Contact;
+use App\Models\Position;
 use App\Models\Profile;
 use App\Models\User;
 use App\Panel\BriefOutline;
@@ -37,6 +38,9 @@ class Form extends Component
 
     public string $role = 'operator';
 
+    /** The id of the employee's position, or empty. */
+    public string $position = '';
+
     /** A password made a moment ago; shown once and never stored in readable form. */
     public ?string $newPassword = null;
 
@@ -48,6 +52,7 @@ class Form extends Component
         $employee = $this->employee();
 
         $this->brief = Profile::briefOf(Profile::EMPLOYEE, $employee->id);
+        $this->position = (string) ($employee->position_id ?? '');
         $this->email = (string) $employee->user?->email;
         $this->role = $employee->user?->role($employee->workspace_id)?->value ?? WorkspaceRole::Operator->value;
     }
@@ -65,8 +70,13 @@ class Form extends Component
     {
         $employee = $this->manageable();
 
-        $this->validate(['brief' => ['nullable', 'string', 'max:'.Profile::BRIEF_LENGTH]], ['max' => __('At most :max characters.')]);
+        $this->validate([
+            'brief' => ['nullable', 'string', 'max:'.Profile::BRIEF_LENGTH],
+            // A position of another workspace is refused even if the id is posted by hand.
+            'position' => ['nullable', Rule::in(array_map('strval', array_keys($this->positions($employee))))],
+        ], ['max' => __('At most :max characters.'), 'position.in' => __('Choose one of the listed values.')]);
 
+        $employee->update(['position_id' => $this->position === '' ? null : (int) $this->position]);
         Profile::writeBrief(Profile::EMPLOYEE, $employee->id, $employee->workspace_id, $this->brief);
 
         $this->notice = __('Saved');
@@ -179,6 +189,7 @@ class Form extends Component
             'currentRole' => $employee->user?->role($employee->workspace_id),
             'roles' => collect(WorkspaceRole::cases())->mapWithKeys(fn (WorkspaceRole $role): array => [$role->value => $role->label()])->all(),
             'noteTime' => (string) config('bots.employees.note_time'),
+            'positions' => $this->positions($employee),
         ])->title(__('Employees'));
     }
 
@@ -195,6 +206,20 @@ class Form extends Component
         abort_unless(WorkspaceScope::user()?->is_platform_admin || (WorkspaceScope::user()?->role($employee->workspace_id)?->seesStaffScreens() ?? false), 403);
 
         return $employee;
+    }
+
+    /**
+     * The positions that can be chosen for this employee: the ones in use, and the one they already have.
+     *
+     * @return array<int, string>
+     */
+    private function positions(Contact $employee): array
+    {
+        return Position::where('workspace_id', $employee->workspace_id)
+            ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $employee->position_id))
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
     }
 
     private function manageable(): Contact

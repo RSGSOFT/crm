@@ -15,6 +15,16 @@
                 </x-slot:actions>
             @endif
 
+            <x-ui.field :label="__('Position')" for="employee-position" error="position" class="mb-4 max-w-sm"
+                        :hint="__('What this person does in our company. The list is on the Positions page.')">
+                <x-ui.select id="employee-position" wire:model="position" error="position" :disabled="! $canManage">
+                    <option value="">{{ __('not chosen') }}</option>
+                    @foreach ($positions as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </x-ui.select>
+            </x-ui.field>
+
             <x-ui.field for="employee-brief" error="brief">
                 <x-ui.textarea id="employee-brief" size="lg" rows="12" wire:model="brief" maxlength="6000" error="brief" :disabled="! $canManage" />
             </x-ui.field>

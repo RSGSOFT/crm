@@ -124,6 +124,30 @@ class ImageReaderTest extends TestCase
         $this->assertSame([], $this->claudeRequests(), 'Reading pictures can be switched off for the whole platform.');
     }
 
+    public function test_with_reading_of_all_pictures_on_every_real_chat_is_described(): void
+    {
+        config(['bots.vision.read_all' => true]);
+        $this->client->update(['read_images' => false]);
+        $this->fakeProviders([
+            $this->claudeToolUse('describe_image', ['kind' => 'other', 'summary' => 'A scale with a dark display.']),
+            $this->claudeToolUse('describe_image', ['kind' => 'other', 'summary' => 'Three boxes of scanners on a shelf.']),
+        ]);
+
+        // A client that is not switched on, and one of our own groups with no client at all.
+        $this->postUpdate($this->bot, $this->photoUpdate(1));
+        Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-900', 'purpose' => ChatPurpose::Operators]);
+        $this->postUpdate($this->bot, $this->photoUpdate(2, ['chat' => ['id' => -900, 'type' => 'group', 'title' => 'RSG operators']]));
+
+        [$scale, $boxes] = Message::where('role', 'user')->orderBy('id')->get()->all();
+        $this->assertSame('[photo: A scale with a dark display.]', $scale->displayText());
+        $this->assertSame('[photo: Three boxes of scanners on a shelf.]', $boxes->displayText());
+        $this->assertCount(2, $this->claudeRequests());
+
+        config(['bots.vision.enabled' => false]);
+        $this->postUpdate($this->bot, $this->photoUpdate(3));
+        $this->assertCount(2, $this->claudeRequests(), 'The platform switch stops every reading.');
+    }
+
     public function test_an_admin_switches_reading_on_in_the_company_form(): void
     {
         $this->client->update(['read_images' => false]);

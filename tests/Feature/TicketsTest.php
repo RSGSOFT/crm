@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Crm\TicketPresenter;
 use App\Crm\TicketTracker;
 use App\Enums\BotVariant;
 use App\Enums\CaseStatus;
@@ -22,6 +23,7 @@ use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationCase;
 use App\Models\Message;
+use App\Models\Position;
 use App\Models\Tag;
 use App\Models\User;
 use App\Sandbox\SandboxChat;
@@ -63,7 +65,7 @@ class TicketsTest extends TestCase
 
     public function test_an_answer_of_our_employee_is_counted_and_makes_them_the_owner(): void
     {
-        $staff = Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
+        $staff = Contact::factory()->takingTickets()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff]);
 
         $this->postUpdate($this->bot, $this->telegramUpdate('Сейчас посмотрю', 1, self::GROUP + ['from' => ['id' => 42]]));
         $this->assertSame(0, ConversationCase::count(), 'Our own talk does not open a ticket.');
@@ -208,7 +210,7 @@ class TicketsTest extends TestCase
 
     public function test_everyone_in_the_workspace_reads_a_conversation_with_sender_ids_and_ticket_links(): void
     {
-        Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff, 'first_name' => 'Jasur']);
+        Contact::factory()->takingTickets()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff, 'first_name' => 'Jasur']);
         $this->postUpdate($this->bot, $this->telegramUpdate('Касса зависла', 1, self::GROUP));
         $this->postUpdate($this->bot, $this->telegramUpdate('Перезагрузите её', 2, self::GROUP + ['from' => ['id' => 42]]));
         $chat = Conversation::sole();
@@ -277,11 +279,44 @@ class TicketsTest extends TestCase
         $this->assertSame(CaseStatus::Open, ConversationCase::where('topic', 'Свежий вопрос')->sole()->status);
     }
 
+    public function test_a_ticket_is_given_only_to_people_whose_position_takes_tickets(): void
+    {
+        $engineer = Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff, 'first_name' => 'NoLogin']);
+        // A login with a role decides nothing here: only the position does.
+        $boss = Contact::factory()->withLogin('operator')->create(['bot_id' => $this->bot->id, 'external_id' => '43', 'kind' => ContactKind::Management, 'first_name' => 'Boss']);
+        $boss->update(['position_id' => Position::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'Management'])->id]);
+        $head = Contact::factory()->takingTickets()->create(['bot_id' => $this->bot->id, 'external_id' => '44', 'kind' => ContactKind::Staff, 'first_name' => 'Head']);
+
+        $this->postUpdate($this->bot, $this->telegramUpdate('Сканер не читает код', 1, self::GROUP));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Сейчас посмотрю', 2, self::GROUP + ['from' => ['id' => 42]]));
+        $this->postUpdate($this->bot, $this->telegramUpdate('Держите в курсе', 3, self::GROUP + ['from' => ['id' => 43]]));
+
+        // Their answers count as ours, but neither of them takes the ticket.
+        $ticket = ConversationCase::sole();
+        $this->assertNotNull($ticket->first_staff_reply_at);
+        $this->assertNull($ticket->assigned_contact_id);
+
+        $this->postUpdate($this->bot, $this->telegramUpdate('Беру на себя', 4, self::GROUP + ['from' => ['id' => 44]]));
+        $this->assertSame($head->id, $ticket->fresh()->assigned_contact_id);
+
+        // The list on the ticket page offers the same people, and nobody else can be put there by hand.
+        $this->actingAs($this->member('operator'));
+        $this->get('/panel/tickets/'.$ticket->uuid)->assertOk();
+        $this->assertSame([$head->id], array_keys(TicketPresenter::assigneeOptions($ticket->workspace_id)));
+        Livewire::test(TicketShow::class, ['ticket' => $ticket->uuid])->set('assignee', (string) $engineer->id)->call('assign')->assertForbidden();
+        Livewire::test(TicketShow::class, ['ticket' => $ticket->uuid])->set('assignee', (string) $boss->id)->call('assign')->assertForbidden();
+        $this->assertSame($head->id, $ticket->fresh()->assigned_contact_id);
+
+        // A position switched off no longer takes tickets.
+        $head->position->update(['is_active' => false]);
+        $this->assertSame([], TicketPresenter::assigneeOptions($ticket->workspace_id));
+    }
+
     public function test_an_operator_sees_the_queue_of_their_workspace_assigns_and_closes(): void
     {
         $this->postUpdate($this->bot, $this->telegramUpdate('Касса не печатает чек', 1, self::GROUP));
         $ticket = ConversationCase::sole();
-        $staff = Contact::factory()->create(['bot_id' => $this->bot->id, 'kind' => ContactKind::Staff]);
+        $staff = Contact::factory()->takingTickets()->create(['bot_id' => $this->bot->id, 'kind' => ContactKind::Staff]);
         $foreign = $this->foreignTicket();
         $operator = $this->member('operator');
         $this->actingAs($operator);
@@ -309,7 +344,7 @@ class TicketsTest extends TestCase
 
     public function test_the_ticket_page_shows_the_chat_id_the_sender_ids_and_the_whole_chat(): void
     {
-        Contact::factory()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff, 'first_name' => 'Jasur']);
+        Contact::factory()->takingTickets()->create(['bot_id' => $this->bot->id, 'external_id' => '42', 'kind' => ContactKind::Staff, 'first_name' => 'Jasur']);
         $this->postUpdate($this->bot, $this->telegramUpdate('Старый вопрос', 1, self::GROUP));
         app(TicketTracker::class)->close(ConversationCase::sole());
         $this->postUpdate($this->bot, $this->telegramUpdate('Касса не печатает чек', 2, self::GROUP));

@@ -107,6 +107,23 @@ final class TicketPresenter
     }
 
     /**
+     * The people a ticket may be given to: ours whose position takes tickets.
+     *
+     * @return array<int, string>
+     */
+    public static function assigneeOptions(int $workspaceId): array
+    {
+        return WorkspaceScope::apply(Contact::query())
+            ->whereIn('kind', ContactKind::ours())
+            ->where('workspace_id', $workspaceId)
+            ->whereHas('position', fn (Builder $position) => $position->where('takes_tickets', true)->where('is_active', true))
+            ->orderBy('first_name')
+            ->get()
+            ->mapWithKeys(fn (Contact $contact): array => [$contact->id => $contact->displayName()])
+            ->all();
+    }
+
+    /**
      * Our employees the logged-in person may see: contact id => name.
      *
      * @return array<int, string>

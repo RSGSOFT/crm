@@ -34,6 +34,16 @@ final class BriefOutline
         ]);
     }
 
+    public static function position(): string
+    {
+        return implode("\n\n", [
+            __('What they answer for:'),
+            __('What they are asked about and what tasks go to them:'),
+            __('What is not their work and who does it:'),
+            __('What they decide themselves and what they pass on:'),
+        ]);
+    }
+
     public static function client(): string
     {
         return implode("\n\n", [

@@ -52,7 +52,7 @@ class Show extends Component
 
         $contactId = ctype_digit($this->assignee) ? (int) $this->assignee : null;
 
-        abort_unless($contactId === null || array_key_exists($contactId, TicketPresenter::staffOptions($ticket->workspace_id)), 403);
+        abort_unless($contactId === null || array_key_exists($contactId, TicketPresenter::assigneeOptions($ticket->workspace_id)), 403);
 
         $ticket->update(['assigned_contact_id' => $contactId]);
         $this->notice = __('Saved');
@@ -104,7 +104,7 @@ class Show extends Component
             'ticket' => $ticket,
             'messages' => $messages,
             'canWork' => WorkspaceScope::canWorkTickets($ticket->workspace_id),
-            'employees' => TicketPresenter::staffOptions($ticket->workspace_id),
+            'employees' => TicketPresenter::assigneeOptions($ticket->workspace_id),
             'mergeable' => $this->mergeable($ticket),
             'timezone' => (string) config('bots.timezone'),
         ])->title(__('Ticket #:id', ['id' => $ticket->id]));

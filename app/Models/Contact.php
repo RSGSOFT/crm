@@ -35,6 +35,22 @@ class Contact extends Model
         return $this->kind === ContactKind::Management;
     }
 
+    /**
+     * A ticket may be given to this person: one of ours whose position says so.
+     */
+    public function takesTickets(): bool
+    {
+        return $this->isStaff() && (bool) $this->position?->is_active && (bool) $this->position?->takes_tickets;
+    }
+
+    /**
+     * What this person does in our company, when it is set.
+     */
+    public function position(): BelongsTo
+    {
+        return $this->belongsTo(Position::class);
+    }
+
     public function bot(): BelongsTo
     {
         return $this->belongsTo(Bot::class);

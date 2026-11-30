@@ -40,6 +40,7 @@ final class EmployeeNotes
         (scales, scanners, cash registers, printers, software). The note is read by the head of the service desk.
 
         You get:
+        - about_position: what people in this person's position do in the company. It may be empty.
         - about_employee: what a manager wrote about this person and their responsibilities. It may be empty.
         - previous_note: the note you wrote before. It may be empty.
         - conversations: new messages from the chats this person took part in. Lines marked from="employee" are theirs.
@@ -56,7 +57,7 @@ final class EmployeeNotes
 
         Rules:
         - Only what the messages show. Give the date of what you mention. Invent nothing.
-        - Compare with the responsibilities in about_employee when it helps; do not blame a person for work that is not theirs.
+        - Compare with the responsibilities in about_position and about_employee when it helps; do not blame a person for work that is not theirs.
         - Chats do not show phone calls or visits to a client. Never conclude that a person works little or badly
           because they wrote little. If there is too little to say something, say that.
         - Nothing about private life, health, religion, family or character. Work only.
@@ -246,9 +247,13 @@ final class EmployeeNotes
             }
         }
 
+        $position = $employee->position;
+
         return 'Employee: '.$employee->displayName()."\n"
+            .'Position: '.($position?->name ?? 'not set')."\n"
             .'Today: '.now($timezone)->format('Y-m-d')."\n"
             .'Write the note in: '.$this->language()."\n\n"
+            .'<about_position>'."\n".e(trim((string) $position?->description) ?: 'nothing written yet')."\n".'</about_position>'."\n\n"
             .'<about_employee>'."\n".e(trim((string) $profile?->brief) ?: 'nothing written yet')."\n".'</about_employee>'."\n\n"
             .'<previous_note>'."\n".e(trim((string) $profile?->portrait) ?: 'none yet')."\n".'</previous_note>'."\n\n"
             .'<conversations>'."\n".implode("\n\n", $chats)."\n".'</conversations>';
