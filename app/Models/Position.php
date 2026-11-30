@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\WorkspaceRole;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * What one of our people does in the company: a list the workspace keeps itself.
- * The description is for the model. A position gives no access to the panel (that is the role
- * of the login); the only rule it carries is whether tickets may be given to such a person.
+ * The role of one of our people (the table is still called "positions"): a list the workspace keeps itself.
+ * One role says what the person does (the description, for the model), whether tickets may be
+ * given to them, and what their login may open in the panel (access; empty: nothing).
  */
 class Position extends Model
 {
@@ -32,11 +33,20 @@ class Position extends Model
         ['name' => 'Management', 'takes_tickets' => false, 'description' => "What they answer for:\nOwners and directors of the company. They set the priorities and the terms we work on.\n\nWhat they are asked about and what tasks go to them:\nPrices, discounts and service terms, conflicts with clients, hiring, anything that needs money. They may give a task to anyone.\n\nWhat is not their work and who does it:\nSolving tickets is the work of the Operators and the Head of service; Management is not asked to do it.\n\nWhat they decide themselves and what they pass on:\nDecides everything that the other positions pass up. Tasks from Management are done first."],
     ];
 
+    /**
+     * What the starting roles open in the panel; the ones not named open nothing.
+     *
+     * @var array<string, string>
+     */
+    public const array ACCESS = ['Administrator' => 'admin', 'Management' => 'ceo', 'Head of service' => 'head', 'Operator' => 'operator'];
+
+    public const string ADMINISTRATOR = "What they answer for:\nSets up the CRM: the bot and its knowledge, clients, roles and who may open what.\n\nWhat they are asked about and what tasks go to them:\nA login or a password, a new role, a setting of the bot, something in the CRM that does not work.\n\nWhat is not their work and who does it:\nSolving tickets is the work of the Operators and the Head of service.\n\nWhat they decide themselves and what they pass on:\nDecides how the CRM is set up. Passes to Management: who gets access and what the bot may promise to clients.";
+
     protected $guarded = [];
 
     protected function casts(): array
     {
-        return ['takes_tickets' => 'boolean', 'is_active' => 'boolean', 'proposal_at' => 'datetime'];
+        return ['takes_tickets' => 'boolean', 'is_active' => 'boolean', 'proposal_at' => 'datetime', 'access' => WorkspaceRole::class];
     }
 
     /**
@@ -48,8 +58,10 @@ class Position extends Model
             return;
         }
 
-        foreach (self::DEFAULTS as $position) {
-            self::create($position + ['workspace_id' => $workspaceId]);
+        $defaults = [...self::DEFAULTS, ['name' => 'Administrator', 'takes_tickets' => false, 'description' => self::ADMINISTRATOR]];
+
+        foreach ($defaults as $position) {
+            self::create($position + ['workspace_id' => $workspaceId, 'access' => self::ACCESS[$position['name']] ?? null]);
         }
     }
 

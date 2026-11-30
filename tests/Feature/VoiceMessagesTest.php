@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\ChatPurpose;
 use App\Enums\MessageStatus;
 use App\Livewire\Panel\Bots\Settings as BotSettings;
 use App\Livewire\Panel\Chats\Index as ChatIndex;
@@ -205,6 +206,35 @@ class VoiceMessagesTest extends TestCase
             '[voice message]: Касса на втором этаже не включается',
             json_encode($this->claudeRequests()[0]['messages'], JSON_UNESCAPED_UNICODE),
         );
+    }
+
+    public function test_in_our_own_groups_the_text_is_written_under_the_recording_and_never_in_a_client_chat(): void
+    {
+        $this->fakeSpeech('Завтра везём два сканера в Корзинку');
+        $this->fakeProviders([$this->claudeText('Not asked.')]);
+        $ours = Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-900', 'purpose' => ChatPurpose::Operators]);
+        Conversation::factory()->group()->create(['bot_id' => $this->bot->id, 'external_chat_id' => '-500', 'purpose' => ChatPurpose::Client]);
+
+        $this->postUpdate($this->bot, $this->voiceUpdate(1, ['chat' => ['id' => -900, 'type' => 'group', 'title' => 'RSG operators']]));
+        $this->postUpdate($this->bot, $this->voiceUpdate(2, ['chat' => ['id' => -500, 'type' => 'group', 'title' => 'Store support'], 'voice' => ['file_unique_id' => 'other']]));
+
+        $this->assertSame(2, app(VoiceBacklog::class)->hearWaiting());
+
+        // One line, in our group only, as a reply to the recording.
+        $sent = Http::recorded(fn (Request $request): bool => str_contains($request->url(), '/sendMessage'))->map(fn (array $pair): array => $pair[0]->data())->values();
+        $voice = Message::where('conversation_id', $ours->id)->sole();
+        $this->assertCount(1, $sent);
+        $this->assertSame('-900', (string) $sent[0]['chat_id']);
+        $this->assertStringContainsString('Завтра везём два сканера в Корзинку', (string) $sent[0]['text']);
+        $this->assertStringContainsString((string) $voice->external_message_id, json_encode($sent[0]));
+        $this->assertTrue($voice->voiceBlocks()[0]['transcript_shown']);
+
+        // Never twice, and it can be switched off.
+        $this->assertSame(0, app(VoiceBacklog::class)->hearWaiting());
+        config(['bots.voice.show_in_our_chats' => false]);
+        $this->postUpdate($this->bot, $this->voiceUpdate(3, ['chat' => ['id' => -900, 'type' => 'group', 'title' => 'RSG operators'], 'voice' => ['file_unique_id' => 'third']]));
+        $this->assertSame(1, app(VoiceBacklog::class)->hearWaiting());
+        $this->assertCount(1, Http::recorded(fn (Request $request): bool => str_contains($request->url(), '/sendMessage')));
     }
 
     public function test_group_talk_is_not_heard_when_listening_is_off_for_that_group(): void

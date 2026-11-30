@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 1d562ee -->
+<!-- last-recorded-commit: c3061d4 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -701,3 +701,23 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Open question 36 in `docs/PRODUCT.md`: a "Position" field for contacts of clients (owner, director, accountant). Not built.
 - Server still needs: `git pull`, `php artisan migrate --force`, `php artisan optimize`.
 - Not verified: screens in a browser by the developer (Chrome extension not connected; the owner opened the page in their own browser); the AI note with real Claude.
+
+## 2026-11-30 (continued)
+
+### Done
+- `/newticket` message removed from the chat (`97094e2`, pushed): `Channel::delete()` (Telegram `deleteMessage`, best effort). The command is deleted after its tickets are made and announced; if nothing was made it stays. The bot must be a group administrator with the "delete messages" right.
+- Every picture described by Claude (`c3061d4`): `bots.vision.read_all` (`BOTS_READ_ALL_IMAGES`, default on). Every picture in every real chat is read once by Claude Haiku and shown as `[photo: description]`. With the switch off, the 2026-11-28 rule applies (only clients with the checkbox `companies.read_images`).
+- Positions (`c3061d4`): table `positions` (migration `2026_11_30_000001`). Seeds: Head of service, Operator, Accountant, Import manager, Delivery, Management, with sample descriptions in four parts; it also sets positions from the head/operator login roles and from the management contact type. Screens `/panel/positions` (list, create, edit). `App\Crm\PositionAdvisor`: Claude Haiku proposes a description on a button press, a person takes it and saves. Position shown on the employee card and used in the evening AI note. `Contact::takesTickets()` now follows the position's checkbox: tickets may be assigned only to Head of service and Operator (first built by login role, moved to positions the same day).
+- Employees list: position dropdown in each row; "Give access" / "Change" window (email, role, password chosen by the admin, at least 8 characters; admin only); sample descriptions and an "Insert the headings" button.
+- 292 tests pass (SQLite).
+
+### Decisions
+- Owner: dynamic roles with an AI description field were proposed; the executor objected that free text must not decide CRM access and proposed fixed access roles plus a dynamic list of positions. Owner: "i agree".
+- Owner's request "make access to cabinet to employees": reminded that access exists on the employee card since 2026-11-28; owner did not say which of three meanings was meant.
+- Executor's objections recorded: photo reading costs per picture; phone masking does not work on pictures; in private chats a picture goes to Claude twice; a password chosen by the admin is known to two people.
+- Owner mentioned further roles (Accountant, Import Manager, Delivery) and asked how users enter the cabinet and get passwords. Proposed, not built: a one-time Telegram link from the bot to set one's own password (open question 37).
+
+### Open items / next steps
+- Server needs: `git pull`, `php artisan migrate --force`, `php artisan optimize`; then set a position for every employee who should receive tickets, and give the bot the "delete messages" right in client groups.
+- Open: question 36 (position of a client's contact), question 37 (Telegram link for passwords), and what "cabinet for employees" should mean.
+- Not verified: screens in a browser by the developer; anything with real Claude or real Telegram.

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Speech;
 
 use App\Channels\ChannelManager;
+use App\Channels\Data\OutgoingMessage;
+use App\Enums\ChatPurpose;
 use App\Models\Bot;
 use App\Models\Conversation;
 use App\Models\Message;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -15,6 +18,9 @@ use Throwable;
  *
  * Whatever happens, the message stays answerable: a recording that was not
  * turned into text is shown to the model as "[voice message]".
+ *
+ * In our own groups the text is also written into the chat, as a reply to the recording,
+ * so colleagues read it without listening.
  */
 final class VoiceListener
 {
@@ -60,9 +66,51 @@ final class VoiceListener
 
             unset($block['transcript_error']);
             $content[$index] = $this->heard($bot, $block, min($left, (int) config('bots.voice.timeout')));
+
+            if ($this->showsTextIn($conversation) && filled($content[$index]['transcript'] ?? null)) {
+                $content[$index]['transcript_shown'] = $this->show($bot, $conversation, $message, $content[$index]);
+            }
         }
 
         $message->update(['content' => $content]);
+    }
+
+    /**
+     * Our own groups: the text of a recording is written under it. Never in a chat with a client.
+     */
+    private function showsTextIn(Conversation $conversation): bool
+    {
+        return (bool) config('bots.voice.show_in_our_chats')
+            && $conversation->isGroup()
+            && in_array($conversation->purpose, [ChatPurpose::Operators, ChatPurpose::Management, ChatPurpose::Internal, ChatPurpose::Teaching], true);
+    }
+
+    /**
+     * Writes the text into the chat as a reply to the recording. Once, best effort: the text is in the CRM anyway.
+     *
+     * @param  array<string, mixed>  $block
+     */
+    private function show(Bot $bot, Conversation $conversation, Message $message, array $block): bool
+    {
+        if (blank($message->external_message_id)) {
+            return false;
+        }
+
+        $mark = str_starts_with((string) ($block['mime'] ?? ''), 'video/') ? '🎬' : '🎤';
+
+        try {
+            $this->channels->for($bot)->send($bot, new OutgoingMessage(
+                chatId: (string) $conversation->external_chat_id,
+                text: $mark.' '.mb_substr((string) $block['transcript'], 0, (int) config('bots.voice.show_characters')),
+                replyToMessageId: (string) $message->external_message_id,
+            ));
+
+            return true;
+        } catch (Throwable $exception) {
+            Log::warning('Could not write the text of a recording into the chat', ['message' => $message->id, 'error' => $exception->getMessage()]);
+
+            return false;
+        }
     }
 
     /**

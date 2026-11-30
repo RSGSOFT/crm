@@ -50,6 +50,17 @@ enum WorkspaceRole: string
         return $this !== self::Operator;
     }
 
+    /** The access level as it is named when a role is set up: what it opens, not who the person is. */
+    public function accessLabel(): string
+    {
+        return match ($this) {
+            self::Admin => __('Full access'),
+            self::Ceo => __('View only'),
+            self::Head => __('Service manager'),
+            self::Operator => __('Tickets only'),
+        };
+    }
+
     public function label(): string
     {
         return match ($this) {

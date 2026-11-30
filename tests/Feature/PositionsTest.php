@@ -40,22 +40,27 @@ class PositionsTest extends TestCase
     {
         $this->actingAs($this->member('head'));
 
-        $this->get('/panel')->assertSee('Positions');
-        $this->get('/panel/positions')->assertOk()
+        $this->get('/panel')->assertSee('Roles');
+        $this->get('/panel/roles')->assertOk()
             ->assertSee('Head of service')->assertSee('Operator')->assertSee('Accountant')
-            ->assertSee('Import manager')->assertSee('Delivery')->assertSee('Management');
+            ->assertSee('Import manager')->assertSee('Delivery')->assertSee('Management')->assertSee('Administrator')
+            ->assertSee('Full access')->assertSee('Tickets only');
 
-        $this->assertSame(6, Position::where('workspace_id', $this->bot->workspace_id)->count());
+        $this->assertSame(7, Position::where('workspace_id', $this->bot->workspace_id)->count());
+        $this->assertSame(
+            ['Administrator' => 'admin', 'Head of service' => 'head', 'Management' => 'ceo', 'Operator' => 'operator'],
+            Position::whereNotNull('access')->orderBy('name')->get()->mapWithKeys(fn (Position $role): array => [$role->name => $role->access->value])->all(),
+        );
         $this->assertSame(['Head of service', 'Operator'], Position::where('takes_tickets', true)->orderBy('name')->pluck('name')->all());
 
         // Opening the page again adds nothing.
-        $this->get('/panel/positions')->assertOk();
-        $this->assertSame(6, Position::count());
+        $this->get('/panel/roles')->assertOk();
+        $this->assertSame(7, Position::count());
 
         $this->actingAs($this->member('operator'));
-        $this->get('/panel')->assertDontSee('Positions');
-        $this->get('/panel/positions')->assertForbidden();
-        $this->get('/panel/positions/create')->assertForbidden();
+        $this->get('/panel')->assertDontSee('Roles');
+        $this->get('/panel/roles')->assertForbidden();
+        $this->get('/panel/roles/create')->assertForbidden();
     }
 
     public function test_the_head_makes_and_changes_a_position_and_the_ceo_only_reads(): void
@@ -95,13 +100,13 @@ class PositionsTest extends TestCase
 
         // A position of another workspace does not exist for this person.
         $foreign = Position::create(['workspace_id' => Bot::factory()->create()->workspace_id, 'name' => 'Foreign']);
-        $this->get('/panel/positions/'.$foreign->id.'/edit')->assertNotFound();
+        $this->get('/panel/roles/'.$foreign->id.'/edit')->assertNotFound();
 
         $this->actingAs($this->member('ceo'));
-        $this->get('/panel/positions/'.$position->id.'/edit')->assertOk()->assertDontSee('Ask Claude to propose');
+        $this->get('/panel/roles/'.$position->id.'/edit')->assertOk()->assertDontSee('Ask Claude to propose');
         Livewire::test(PositionForm::class, ['position' => $position->id])->set('name', 'Changed')->call('save')->assertForbidden();
         Livewire::test(PositionForm::class, ['position' => $position->id])->call('askClaude')->assertForbidden();
-        $this->get('/panel/positions/create')->assertForbidden();
+        $this->get('/panel/roles/create')->assertForbidden();
     }
 
     public function test_claude_proposes_a_description_and_nothing_changes_until_a_person_saves_it(): void
@@ -177,7 +182,7 @@ class PositionsTest extends TestCase
 
         $this->actingAs($this->member('head'));
 
-        Livewire::test(EmployeeIndex::class)->call('setPosition', $employee->id, (string) $delivery->id)->assertSee('the position is saved');
+        Livewire::test(EmployeeIndex::class)->call('setPosition', $employee->id, (string) $delivery->id)->assertSee('the role is saved');
         $this->assertSame($delivery->id, $employee->fresh()->position_id);
 
         // Not ours, another workspace's position, one switched off, and the people above the head: refused.
@@ -194,6 +199,40 @@ class PositionsTest extends TestCase
         // The CEO reads the list and changes nothing.
         $this->actingAs($this->member('ceo'));
         Livewire::test(EmployeeIndex::class)->call('setPosition', $employee->id, (string) $delivery->id)->assertForbidden();
+    }
+
+    public function test_only_an_admin_sets_what_a_role_opens_and_logins_follow_it_at_once(): void
+    {
+        $role = Position::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'Warehouse keeper']);
+        $employee = Contact::factory()->withLogin('operator')->create(['bot_id' => $this->bot->id, 'kind' => ContactKind::Staff, 'position_id' => $role->id]);
+        $login = $employee->fresh()->user;
+
+        // The head of service edits the description but never the access: that would be giving oneself rights.
+        $this->actingAs($this->member('head'));
+        Livewire::test(PositionForm::class, ['position' => $role->id])->set('description', 'Keeps the stock.')->call('save')->assertHasNoErrors();
+        Livewire::test(PositionForm::class, ['position' => $role->id])->set('access', 'admin')->call('save')->assertHasErrors('access');
+        Livewire::test(PositionForm::class)->set('name', 'My own role')->set('access', 'admin')->call('save')->assertHasErrors('access');
+        $this->assertNull($role->fresh()->access);
+        $this->assertSame(0, Position::where('name', 'My own role')->count());
+
+        $admin = $this->member('admin');
+        $this->actingAs($admin);
+
+        Livewire::test(PositionForm::class, ['position' => $role->id])->set('access', 'nonsense')->call('save')->assertHasErrors('access');
+
+        // The role now opens the whole Service menu: so does the login of everyone who has it.
+        Livewire::test(PositionForm::class, ['position' => $role->id])->set('access', 'head')->call('save')->assertHasNoErrors();
+        $this->assertSame('head', $login->fresh()->role($this->bot->workspace_id)?->value);
+
+        // And nothing at all: the panel closes for them.
+        Livewire::test(PositionForm::class, ['position' => $role->id])->set('access', '')->call('save')->assertHasNoErrors();
+        $this->assertFalse($login->fresh()->canOpenPanel());
+
+        // An admin does not close the panel for themselves through their own role.
+        $own = Position::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'Administrator', 'access' => 'admin']);
+        Contact::factory()->create(['bot_id' => $this->bot->id, 'kind' => ContactKind::Staff, 'position_id' => $own->id, 'user_id' => $admin->id]);
+        Livewire::test(PositionForm::class, ['position' => $own->id])->set('access', 'operator')->call('save')->assertHasErrors('access');
+        $this->assertSame('admin', $admin->fresh()->role($this->bot->workspace_id)?->value);
     }
 
     private function member(string $role): User

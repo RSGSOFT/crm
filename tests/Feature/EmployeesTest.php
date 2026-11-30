@@ -13,6 +13,7 @@ use App\Models\Bot;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Position;
 use App\Models\Profile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -130,17 +131,28 @@ class EmployeesTest extends TestCase
         $this->assertNull(Profile::where('subject_type', Profile::EMPLOYEE)->where('subject_id', $boss->id)->value('portrait'));
     }
 
-    public function test_an_admin_gives_an_employee_a_login_with_a_role_and_takes_it_away(): void
+    public function test_an_admin_gives_an_employee_a_login_and_its_access_follows_the_role(): void
     {
         $admin = $this->member('admin');
         $this->actingAs($admin);
+        $head = $this->role('Head of service', 'head');
+        $operator = $this->role('Operator', 'operator');
+        $delivery = $this->role('Delivery', null);
+
+        // No role, or a role that opens nothing: no login is made.
+        Livewire::test(EmployeeForm::class, ['contact' => $this->aziz->id])->set('email', 'aziz@example.test')->call('saveAccess')->assertHasErrors('email');
+        $this->aziz->update(['position_id' => $delivery->id]);
+        Livewire::test(EmployeeForm::class, ['contact' => $this->aziz->id])->set('email', 'aziz@example.test')->call('saveAccess')->assertHasErrors('email');
+        $this->assertSame(0, User::where('email', 'aziz@example.test')->count());
 
         $card = Livewire::test(EmployeeForm::class, ['contact' => $this->aziz->id])
+            ->set('position', (string) $head->id)
+            ->call('save')
+            ->assertHasNoErrors()
             ->set('email', 'not an email')
             ->call('saveAccess')
             ->assertHasErrors('email')
             ->set('email', 'Aziz@Example.test')
-            ->set('role', 'head')
             ->call('saveAccess')
             ->assertHasNoErrors()
             ->assertSet('newPassword', fn (?string $password): bool => is_string($password) && strlen($password) === 14);
@@ -152,42 +164,57 @@ class EmployeesTest extends TestCase
         $this->assertTrue(Hash::check($card->get('newPassword'), $user->password), 'The password shown is the one that works.');
         $this->assertFalse($user->is_platform_admin);
 
-        // The role changes; the password is not made again.
-        $card->set('role', 'operator')->call('saveAccess')->assertSet('newPassword', null);
+        // Another role: the login opens what the new role says; the password is not made again.
+        Livewire::test(EmployeeForm::class, ['contact' => $this->aziz->id])->set('position', (string) $operator->id)->call('save')->assertHasNoErrors();
         $this->assertSame('operator', $user->fresh()->role($this->bot->workspace_id)?->value);
 
-        $card->call('resetPassword');
+        // A role that opens nothing closes the panel for the login, and it stays the employee's login.
+        Livewire::test(EmployeeForm::class, ['contact' => $this->aziz->id])->set('position', (string) $delivery->id)->call('save')->assertHasNoErrors();
+        $this->assertFalse($user->fresh()->canOpenPanel());
+        $this->assertSame($user->id, $this->aziz->fresh()->user_id);
+        Livewire::test(EmployeeForm::class, ['contact' => $this->aziz->id])->set('position', (string) $operator->id)->call('save')->assertHasNoErrors();
+        $this->assertSame('operator', $user->fresh()->role($this->bot->workspace_id)?->value);
+
+        $card = Livewire::test(EmployeeForm::class, ['contact' => $this->aziz->id])->call('resetPassword');
         $this->assertTrue(Hash::check($card->get('newPassword'), $user->fresh()->password));
 
         // The same login cannot be given to a second employee.
-        $bob = Contact::factory()->create(['bot_id' => $this->bot->id, 'first_name' => 'Bob', 'kind' => ContactKind::Staff]);
+        $bob = Contact::factory()->create(['bot_id' => $this->bot->id, 'first_name' => 'Bob', 'kind' => ContactKind::Staff, 'position_id' => $operator->id]);
         Livewire::test(EmployeeForm::class, ['contact' => $bob->id])->set('email', 'aziz@example.test')->call('saveAccess')->assertHasErrors('email');
 
         $card->call('removeAccess');
         $this->assertNull($this->aziz->fresh()->user_id);
         $this->assertFalse($user->fresh()->canOpenPanel());
 
-        // An admin's own card: the role and the access cannot be taken from oneself.
-        $this->aziz->update(['user_id' => $admin->id]);
+        // An admin's own card: neither the access nor the login can be taken from oneself.
+        $this->aziz->update(['user_id' => $admin->id, 'position_id' => $this->role('Administrator', 'admin')->id]);
         Livewire::test(EmployeeForm::class, ['contact' => $this->aziz->id])
-            ->set('role', 'operator')->call('saveAccess')->assertHasErrors('role')
+            ->set('position', (string) $operator->id)->call('save')->assertHasErrors('position')
             ->call('removeAccess')->assertHasErrors('email');
         $this->assertSame('admin', $admin->fresh()->role($this->bot->workspace_id)?->value);
     }
 
-    public function test_an_admin_gives_access_from_the_list_with_an_email_a_role_and_a_password_they_choose(): void
+    public function test_an_admin_gives_access_from_the_list_with_an_email_and_a_password_they_choose(): void
     {
         $admin = $this->member('admin');
         $this->actingAs($admin);
+        $operator = $this->role('Operator', 'operator');
 
         $this->get('/panel/employees')->assertOk()->assertSee('Give access');
+
+        // Without a role that opens the CRM there is nothing to give.
+        Livewire::test(EmployeeIndex::class)->call('openAccess', $this->aziz->id)
+            ->set('accessEmail', 'aziz@example.test')->set('accessPassword', 'chosen-by-admin-1')->call('saveAccess')->assertHasErrors('accessEmail');
+        $this->assertNull($this->aziz->fresh()->user_id);
+
+        Livewire::test(EmployeeIndex::class)->call('setPosition', $this->aziz->id, (string) $operator->id);
 
         // A new login needs a password, and a short one is refused.
         Livewire::test(EmployeeIndex::class)
             ->call('openAccess', $this->aziz->id)
             ->assertSee('Access to the CRM: Aziz')
+            ->assertSee('Tickets only')
             ->set('accessEmail', ' Aziz@Example.test ')
-            ->set('accessRole', 'operator')
             ->call('saveAccess')
             ->assertHasErrors('accessPassword')
             ->set('accessPassword', 'short')
@@ -205,10 +232,9 @@ class EmployeesTest extends TestCase
         $this->assertSame($user->id, $this->aziz->fresh()->user_id);
         $this->assertSame('operator', $user->role($this->bot->workspace_id)?->value);
 
-        // Later: another role, the password stays unless a new one is typed.
-        Livewire::test(EmployeeIndex::class)->call('openAccess', $this->aziz->id)
-            ->assertSet('accessEmail', 'aziz@example.test')
-            ->set('accessRole', 'head')->call('saveAccess')->assertHasNoErrors();
+        // Another role chosen in the row: the login opens what it says, the password stays.
+        $head = $this->role('Head of service', 'head');
+        Livewire::test(EmployeeIndex::class)->call('setPosition', $this->aziz->id, (string) $head->id)->assertSee('the role is saved');
         $this->assertSame('head', $user->fresh()->role($this->bot->workspace_id)?->value);
         $this->assertTrue(Hash::check('chosen-by-admin-1', $user->fresh()->password));
 
@@ -216,15 +242,22 @@ class EmployeesTest extends TestCase
         $this->assertTrue(Hash::check('another-one-22', $user->fresh()->password));
 
         // One login is one employee.
-        $bob = Contact::factory()->create(['bot_id' => $this->bot->id, 'first_name' => 'Bob', 'kind' => ContactKind::Staff]);
+        $bob = Contact::factory()->create(['bot_id' => $this->bot->id, 'first_name' => 'Bob', 'kind' => ContactKind::Staff, 'position_id' => $operator->id]);
         Livewire::test(EmployeeIndex::class)->call('openAccess', $bob->id)
             ->set('accessEmail', 'aziz@example.test')->set('accessPassword', 'whatever-123')->call('saveAccess')->assertHasErrors('accessEmail');
         $this->assertNull($bob->fresh()->user_id);
 
-        // Only an admin opens this window.
+        // The head of service: no access window, and no role with another access for a person who has a login.
         $this->actingAs($this->member('head'));
         $this->get('/panel/employees')->assertOk()->assertDontSee('Give access');
         Livewire::test(EmployeeIndex::class)->call('openAccess', $bob->id)->assertForbidden();
+        Livewire::test(EmployeeIndex::class)->call('setPosition', $this->aziz->id, (string) $this->role('Administrator', 'admin')->id)->assertSee('Only an admin');
+        $this->assertSame('head', $user->fresh()->role($this->bot->workspace_id)?->value);
+        $this->assertSame($head->id, $this->aziz->fresh()->position_id);
+
+        // A person without a login gets any role from the head: nothing opens until an admin gives a login.
+        Livewire::test(EmployeeIndex::class)->call('setPosition', $bob->id, (string) $head->id)->assertSee('the role is saved');
+        $this->assertSame($head->id, $bob->fresh()->position_id);
     }
 
     public function test_every_evening_the_model_writes_the_note_again_from_new_conversations(): void
@@ -315,6 +348,11 @@ class EmployeesTest extends TestCase
 
         $this->assertCount(3, $this->claudeRequests());
         $this->assertNull(Profile::where('subject_type', Profile::EMPLOYEE)->value('portrait'));
+    }
+
+    private function role(string $name, ?string $access): Position
+    {
+        return Position::firstOrCreate(['workspace_id' => $this->bot->workspace_id, 'name' => $name], ['access' => $access, 'takes_tickets' => in_array($access, ['head', 'operator'], true)]);
     }
 
     private function member(string $role): User

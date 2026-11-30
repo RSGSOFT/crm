@@ -3,18 +3,19 @@
         <x-ui.notice>{{ session('notice') }}</x-ui.notice>
     @endif
 
-    <x-ui.notice kind="info">{{ __('Positions say what each of our people does. You keep the list yourself; the AI reads the description when it works with employees, tickets and tasks. A position opens nothing in the CRM: access is the role on the employee card.') }}</x-ui.notice>
+    <x-ui.notice kind="info">{{ __('A role says what a person does in our company and what they may open in the CRM. You keep the list yourself; the AI reads the description when it works with employees, tickets and tasks.') }}</x-ui.notice>
 
     @if ($canManage)
         <x-ui.toolbar>
-            <x-ui.button variant="primary" :href="route('panel.positions.create')">{{ __('Add a position') }}</x-ui.button>
+            <x-ui.button variant="primary" :href="route('panel.positions.create')">{{ __('Add a role') }}</x-ui.button>
         </x-ui.toolbar>
     @endif
 
-    <x-ui.table :label="__('Positions')">
+    <x-ui.table :label="__('Roles')">
         <x-slot:head>
-            <x-ui.table.th>{{ __('Position') }}</x-ui.table.th>
+            <x-ui.table.th>{{ __('Role') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('Description for the AI') }}</x-ui.table.th>
+            <x-ui.table.th>{{ __('Access to the CRM') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('Tickets') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('People') }}</x-ui.table.th>
             <x-ui.table.th></x-ui.table.th>
@@ -36,6 +37,13 @@
                     @endif
                 </x-ui.table.td>
                 <x-ui.table.td>
+                    @if ($position->access)
+                        <x-ui.badge color="accent">{{ $position->access->accessLabel() }}</x-ui.badge>
+                    @else
+                        <span class="text-muted">{{ __('no access') }}</span>
+                    @endif
+                </x-ui.table.td>
+                <x-ui.table.td>
                     @if ($position->takes_tickets)
                         <x-ui.badge color="success">{{ __('can be assigned') }}</x-ui.badge>
                     @else
@@ -48,7 +56,7 @@
                 </x-ui.table.td>
             </x-ui.table.row>
         @empty
-            <x-ui.table.empty colspan="5">{{ __('No positions yet.') }}</x-ui.table.empty>
+            <x-ui.table.empty colspan="6">{{ __('No roles yet.') }}</x-ui.table.empty>
         @endforelse
     </x-ui.table>
 </div>

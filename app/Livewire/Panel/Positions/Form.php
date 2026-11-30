@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Livewire\Panel\Positions;
 
 use App\Crm\PositionAdvisor;
+use App\Crm\RoleAccess;
+use App\Enums\WorkspaceRole;
 use App\Models\Position;
 use App\Panel\BriefOutline;
 use App\Panel\WorkspaceScope;
@@ -31,6 +33,9 @@ class Form extends Component
 
     public bool $takesTickets = false;
 
+    /** admin, ceo, head, operator, or empty: what a login with this role opens in the panel. */
+    public string $access = '';
+
     public bool $isActive = true;
 
     public ?string $notice = null;
@@ -49,6 +54,7 @@ class Form extends Component
         $this->name = (string) $record->name;
         $this->description = (string) $record->description;
         $this->takesTickets = (bool) $record->takes_tickets;
+        $this->access = (string) $record->access?->value;
         $this->isActive = (bool) $record->is_active;
     }
 
@@ -65,20 +71,43 @@ class Form extends Component
         $this->validate([
             'name' => ['required', 'string', 'max:80', Rule::unique('positions', 'name')->where('workspace_id', $workspaceId)->ignore($record?->id)],
             'description' => ['nullable', 'string', 'max:'.Position::DESCRIPTION_LENGTH],
+            'access' => ['nullable', Rule::enum(WorkspaceRole::class)],
         ], [
+            'access.enum' => __('Choose one of the listed values.'),
             'required' => __('This field is required.'),
             'max' => __('At most :max characters.'),
-            'name.unique' => __('A position with this name already exists.'),
+            'name.unique' => __('A role with this name already exists.'),
         ]);
+
+        // What a role opens in the panel decides who may do what: an admin sets it, and not against themselves.
+        if ($this->access !== (string) $record?->access?->value) {
+            if (! WorkspaceScope::canTeach($workspaceId)) {
+                $this->addError('access', __('Only an admin sets what a role opens in the CRM.'));
+
+                return;
+            }
+
+            if ($record !== null && $record->contacts()->where('user_id', WorkspaceScope::user()?->id)->exists()) {
+                $this->addError('access', __('You cannot change your own access.'));
+
+                return;
+            }
+        }
 
         $fields = [
             'name' => $this->name,
+            'access' => $this->access === '' ? null : $this->access,
             'description' => $this->description === '' ? null : $this->description,
             'takes_tickets' => $this->takesTickets,
             'is_active' => $this->isActive,
         ];
 
         $record === null ? Position::create($fields + ['workspace_id' => $workspaceId]) : $record->update($fields);
+
+        // Everyone who has this role and a login now opens what the role says.
+        foreach ($record?->contacts()->whereNotNull('user_id')->with('user.workspaces')->get() ?? [] as $employee) {
+            RoleAccess::apply($employee);
+        }
 
         session()->flash('notice', __('Saved'));
 
@@ -130,7 +159,9 @@ class Form extends Component
         return view('livewire.panel.positions.form', [
             'position' => $record,
             'canManage' => WorkspaceScope::canManageService($record?->workspace_id ?? $this->workspaceId()),
-        ])->title(__('Positions'));
+            'canSetAccess' => WorkspaceScope::canTeach($record?->workspace_id ?? $this->workspaceId()),
+            'levels' => collect(WorkspaceRole::cases())->mapWithKeys(fn (WorkspaceRole $level): array => [$level->value => $level->accessLabel()])->all(),
+        ])->title(__('Roles'));
     }
 
     /**

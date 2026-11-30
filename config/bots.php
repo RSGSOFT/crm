@@ -293,6 +293,11 @@ return [
         'timeout' => (int) env('BOTS_VOICE_TIMEOUT', 15),
         'connect_timeout' => (int) env('BOTS_VOICE_CONNECT_TIMEOUT', 5),
 
+        // In our own groups (operators, management, internal, teaching) the text of a voice or video message
+        // is written into the chat as a reply to it. Never in a chat with a client.
+        'show_in_our_chats' => (bool) env('BOTS_VOICE_SHOW_IN_OUR_CHATS', true),
+        'show_characters' => 3500,
+
         // The scheduled task: once a minute it hears recordings nobody is waiting on and retries failed ones.
         'cron' => (bool) env('BOTS_VOICE_CRON', true),
         // Seconds one run of the task may take; the same cron minute also serves the queue.

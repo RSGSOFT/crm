@@ -15,8 +15,8 @@
                 </x-slot:actions>
             @endif
 
-            <x-ui.field :label="__('Position')" for="employee-position" error="position" class="mb-4 max-w-sm"
-                        :hint="__('What this person does in our company. The list is on the Positions page.')">
+            <x-ui.field :label="__('Role')" for="employee-position" error="position" class="mb-4 max-w-sm"
+                        :hint="__('What this person does in our company and what they may open in the CRM. The list is on the Roles page.')">
                 <x-ui.select id="employee-position" wire:model="position" error="position" :disabled="! $canManage">
                     <option value="">{{ __('not chosen') }}</option>
                     @foreach ($positions as $value => $label)
@@ -51,7 +51,7 @@
     @endunless
 
     <x-ui.card :title="__('Access to the CRM')"
-               :description="__('A login to this panel and a role. Admin does everything. CEO sees everything and changes nothing. Head of service manages the Service menu. Operator works with tickets.')">
+               :description="__('A login to this panel. What it opens is said by the role of the employee, chosen above.')">
         @if ($newPassword)
             <x-ui.notice kind="warning" :title="__('Password: :password', ['password' => $newPassword])">
                 {{ __('Shown only once. Pass it to the employee now; it cannot be seen again.') }}
@@ -64,16 +64,20 @@
                     <x-ui.input id="employee-email" type="email" wire:model="email" maxlength="255" error="email" :disabled="$employee->user !== null" />
                 </x-ui.field>
 
-                <x-ui.field :label="__('Role')" for="employee-role" error="role" required>
-                    <x-ui.select id="employee-role" wire:model="role" error="role">
-                        @foreach ($roles as $value => $label)
-                            <option value="{{ $value }}">{{ $label }}</option>
-                        @endforeach
-                    </x-ui.select>
+                <x-ui.field :label="__('Access to the CRM')">
+                    <p class="text-sm">
+                        @if ($employee->position?->access)
+                            <x-ui.badge color="accent">{{ $employee->position->access->accessLabel() }}</x-ui.badge>
+                        @else
+                            <x-ui.badge color="warning">{{ __('no access') }}</x-ui.badge>
+                        @endif
+                    </p>
                 </x-ui.field>
 
                 <div class="flex flex-wrap items-end gap-2">
-                    <x-ui.button type="submit" variant="primary">{{ $employee->user ? __('Save the role') : __('Give access') }}</x-ui.button>
+                    @unless ($employee->user)
+                        <x-ui.button type="submit" variant="primary">{{ __('Give access') }}</x-ui.button>
+                    @endunless
                     @if ($employee->user)
                         <x-ui.button wire:click="resetPassword" :confirm="__('Make a new password? The old one stops working.')">{{ __('New password') }}</x-ui.button>
                         <x-ui.button variant="danger" wire:click="removeAccess" :confirm="__('Switch off this person\'s access to the CRM?')">{{ __('Switch off access') }}</x-ui.button>
@@ -81,7 +85,7 @@
                 </div>
             </form>
         @elseif ($currentRole)
-            <p class="text-sm">{{ $employee->user->email }} · <x-ui.badge color="accent">{{ $currentRole->label() }}</x-ui.badge></p>
+            <p class="text-sm">{{ $employee->user->email }} · <x-ui.badge color="accent">{{ $currentRole->accessLabel() }}</x-ui.badge></p>
         @else
             <p class="text-sm text-muted">{{ __('no access') }}</p>
         @endif

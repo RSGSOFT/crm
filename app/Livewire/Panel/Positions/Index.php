@@ -32,6 +32,6 @@ class Index extends Component
         return view('livewire.panel.positions.index', [
             'positions' => WorkspaceScope::apply(Position::query())->withCount('contacts')->orderByDesc('is_active')->orderBy('name')->get(),
             'canManage' => WorkspaceScope::serviceWorkspaces() !== [],
-        ])->title(__('Positions'));
+        ])->title(__('Roles'));
     }
 }

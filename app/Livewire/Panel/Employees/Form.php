@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Panel\Employees;
 
+use App\Crm\RoleAccess;
 use App\Enums\ContactKind;
-use App\Enums\WorkspaceRole;
 use App\Models\Contact;
 use App\Models\Position;
 use App\Models\Profile;
@@ -36,8 +36,6 @@ class Form extends Component
 
     public string $email = '';
 
-    public string $role = 'operator';
-
     /** The id of the employee's position, or empty. */
     public string $position = '';
 
@@ -54,7 +52,6 @@ class Form extends Component
         $this->brief = Profile::briefOf(Profile::EMPLOYEE, $employee->id);
         $this->position = (string) ($employee->position_id ?? '');
         $this->email = (string) $employee->user?->email;
-        $this->role = $employee->user?->role($employee->workspace_id)?->value ?? WorkspaceRole::Operator->value;
     }
 
     public function insertOutline(): void
@@ -76,14 +73,23 @@ class Form extends Component
             'position' => ['nullable', Rule::in(array_map('strval', array_keys($this->positions($employee))))],
         ], ['max' => __('At most :max characters.'), 'position.in' => __('Choose one of the listed values.')]);
 
-        $employee->update(['position_id' => $this->position === '' ? null : (int) $this->position]);
+        $role = $this->position === '' ? null : Position::find((int) $this->position);
+
+        if (($refusal = RoleAccess::refusal($employee, $role)) !== null) {
+            $this->addError('position', $refusal);
+
+            return;
+        }
+
+        $employee->update(['position_id' => $role?->id]);
+        RoleAccess::apply($employee);
         Profile::writeBrief(Profile::EMPLOYEE, $employee->id, $employee->workspace_id, $this->brief);
 
         $this->notice = __('Saved');
     }
 
     /**
-     * Gives the employee a login with a role, or changes the role of the login they have.
+     * Gives the employee a login. What it opens is said by the role of the employee.
      */
     public function saveAccess(): void
     {
@@ -93,13 +99,19 @@ class Form extends Component
 
         $this->validate([
             'email' => ['required', 'email', 'max:255'],
-            'role' => ['required', Rule::in(array_column(WorkspaceRole::cases(), 'value'))],
         ], [
             'required' => __('Fill in this field.'),
             'email' => __('This is not an email address.'),
             'max' => __('At most :max characters.'),
-            'role.in' => __('Choose one of the listed values.'),
         ]);
+
+        $access = $employee->position?->access;
+
+        if ($access === null) {
+            $this->addError('email', __('First give this employee a role that opens the CRM.'));
+
+            return;
+        }
 
         $user = $employee->user;
 
@@ -117,15 +129,18 @@ class Form extends Component
                 $user = User::create(['name' => $employee->displayName(), 'email' => $this->email, 'password' => $this->newPassword]);
             }
 
-            $employee->update(['user_id' => $user->id]);
-        } elseif ($user->is(WorkspaceScope::user()) && $user->role($employee->workspace_id)?->value !== $this->role) {
-            // Nobody takes their own rights away by a slip of the hand.
-            $this->addError('role', __('You cannot change your own role.'));
+            if ($user->is(WorkspaceScope::user()) && $user->role($employee->workspace_id) !== $access) {
+                // Nobody takes their own rights away by a slip of the hand.
+                $this->addError('email', __('You cannot change your own access.'));
 
-            return;
+                return;
+            }
+
+            $employee->update(['user_id' => $user->id]);
+            $employee->setRelation('user', $user);
         }
 
-        $user->workspaces()->syncWithoutDetaching([$employee->workspace_id => ['role' => $this->role]]);
+        RoleAccess::apply($employee);
 
         $this->email = $user->email;
         $this->notice = $this->newPassword === null ? __('Access saved.') : __('The login is created.');
@@ -173,7 +188,6 @@ class Form extends Component
         $employee->update(['user_id' => null]);
 
         $this->reset('email', 'newPassword');
-        $this->role = WorkspaceRole::Operator->value;
         $this->notice = __('Access is switched off.');
     }
 
@@ -187,7 +201,6 @@ class Form extends Component
             'canManage' => $this->mayDescribe($employee),
             'canGiveAccess' => WorkspaceScope::canTeach($employee->workspace_id),
             'currentRole' => $employee->user?->role($employee->workspace_id),
-            'roles' => collect(WorkspaceRole::cases())->mapWithKeys(fn (WorkspaceRole $role): array => [$role->value => $role->label()])->all(),
             'noteTime' => (string) config('bots.employees.note_time'),
             'positions' => $this->positions($employee),
         ])->title(__('Employees'));

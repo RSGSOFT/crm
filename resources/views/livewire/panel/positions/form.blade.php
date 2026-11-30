@@ -1,27 +1,37 @@
 <div class="space-y-6">
-    <x-ui.page-header :title="$position?->name ?? __('New position')" :back="route('panel.positions.index')" :back-label="__('All positions')" />
+    <x-ui.page-header :title="$position?->name ?? __('New role')" :back="route('panel.positions.index')" :back-label="__('All roles')" />
 
     @if ($notice)
         <x-ui.notice>{{ $notice }}</x-ui.notice>
     @endif
 
     <form wire:submit="save" class="space-y-6">
-        <x-ui.card :title="__('Position')">
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <x-ui.card :title="__('Role')">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <x-ui.field :label="__('Name')" for="position-name" error="name" required>
                     <x-ui.input id="position-name" wire:model="name" maxlength="80" error="name" :disabled="! $canManage" />
                 </x-ui.field>
 
-                <x-ui.checkbox wire:model="takesTickets" :label="__('Tickets can be assigned to people in this position')" :disabled="! $canManage"
+                <x-ui.field :label="__('Access to the CRM')" for="position-access" error="access"
+                            :hint="__('What a person with this role opens once they have a login. Full access: everything. View only: sees everything, changes nothing. Service manager: manages the Service menu. Tickets only: works with tickets.')">
+                    <x-ui.select id="position-access" wire:model="access" error="access" :disabled="! $canSetAccess">
+                        <option value="">{{ __('No access') }}</option>
+                        @foreach ($levels as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </x-ui.select>
+                </x-ui.field>
+
+                <x-ui.checkbox wire:model="takesTickets" :label="__('Tickets can be assigned to people with this role')" :disabled="! $canManage"
                                :description="__('On: such a person is in the list on the ticket page and becomes the owner of a ticket by answering the client first.')" />
 
-                <x-ui.checkbox wire:model="isActive" :label="__('The position is in use')" :disabled="! $canManage"
-                               :description="__('Switched off: it stays with the people who have it, but cannot be chosen for others, and tickets are no longer assigned by it.')" />
+                <x-ui.checkbox wire:model="isActive" :label="__('The role is in use')" :disabled="! $canManage"
+                               :description="__('Switched off: it stays with the people who have it, but cannot be chosen for others, and tickets are no longer assigned by it. Their access to the CRM does not change.')" />
             </div>
         </x-ui.card>
 
         <x-ui.card :title="__('Description for the AI')"
-                   :description="__('Explain the position as you would to a new colleague: what such a person answers for, what they are asked about, what is not their work. The AI reads this text.')">
+                   :description="__('Explain the role as you would to a new colleague: what such a person answers for, what they are asked about, what is not their work. The AI reads this text.')">
             @if ($canManage && trim($description) === '')
                 <x-slot:actions>
                     <x-ui.button size="sm" wire:click="insertOutline">{{ __('Insert the headings') }}</x-ui.button>
@@ -43,9 +53,9 @@
     </form>
 
     <x-ui.card :title="__('What Claude proposes')"
-               :description="__('Claude reads the name, your description, the description of our company and what is written about the people in this position, and proposes a text. Nothing changes until you take the text and press Save. Each request is one paid call.')">
+               :description="__('Claude reads the name, your description, the description of our company and what is written about the people with this role, and proposes a text. Nothing changes until you take the text and press Save. Each request is one paid call.')">
         @if ($position === null)
-            <x-ui.empty>{{ __('Save the position first; then Claude can propose a description.') }}</x-ui.empty>
+            <x-ui.empty>{{ __('Save the role first; then Claude can propose a description.') }}</x-ui.empty>
         @else
             @if ($canManage)
                 <x-slot:actions>

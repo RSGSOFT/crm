@@ -8,7 +8,7 @@
     <x-ui.table :label="__('Employees')">
         <x-slot:head>
             <x-ui.table.th>{{ __('Employee') }}</x-ui.table.th>
-            <x-ui.table.th>{{ __('Position') }}</x-ui.table.th>
+            <x-ui.table.th>{{ __('Role') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('Access to the CRM') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('Description') }}</x-ui.table.th>
             <x-ui.table.th>{{ __('AI note') }}</x-ui.table.th>
@@ -32,7 +32,7 @@
                 </x-ui.table.td>
                 <x-ui.table.td>
                     @if (in_array($employee->id, $changeable, true))
-                        <x-ui.select :block="false" aria-label="{{ __('Position') }}" wire:key="employee-position-{{ $employee->id }}-{{ $employee->position_id }}"
+                        <x-ui.select :block="false" aria-label="{{ __('Role') }}" wire:key="employee-position-{{ $employee->id }}-{{ $employee->position_id }}"
                                      wire:change="setPosition({{ $employee->id }}, $event.target.value)">
                             <option value="" @selected($employee->position_id === null)>{{ __('not chosen') }}</option>
                             @foreach ($positions[$employee->workspace_id] ?? [] as $position)
@@ -47,12 +47,14 @@
                 </x-ui.table.td>
                 <x-ui.table.td>
                     @if ($role)
-                        <x-ui.badge color="accent">{{ $role->label() }}</x-ui.badge>
+                        <x-ui.badge color="accent">{{ $role->accessLabel() }}</x-ui.badge>
+                    @elseif ($employee->position?->access)
+                        <span class="text-muted">{{ __('no login yet') }}</span>
                     @else
                         <span class="text-muted">{{ __('no access') }}</span>
                     @endif
                     @if (in_array($employee->id, $givesAccess, true))
-                        <x-ui.button size="sm" variant="ghost" wire:click="openAccess({{ $employee->id }})">{{ $role ? __('Change') : __('Give access') }}</x-ui.button>
+                        <x-ui.button size="sm" variant="ghost" wire:click="openAccess({{ $employee->id }})">{{ $employee->user ? __('Change') : __('Give access') }}</x-ui.button>
                     @endif
                 </x-ui.table.td>
                 <x-ui.table.td class="max-w-md break-words">
@@ -74,19 +76,21 @@
 
     @if ($accessEmployee)
         <x-ui.modal :title="__('Access to the CRM: :name', ['name' => $accessEmployee->displayName()])" close="closeAccess" class="max-w-xl"
-                    :description="__('A login to this panel: the email, the role and the password. You choose the password and pass it to the employee yourself.')">
+                    :description="__('A login to this panel: the email and the password. You choose the password and pass it to the employee yourself. What the login opens is said by the role of the employee.')">
             <form wire:submit="saveAccess" id="employee-access-form" class="grid grid-cols-1 gap-4">
                 <x-ui.field :label="__('Email')" for="access-email" error="accessEmail" required>
                     <x-ui.input id="access-email" type="email" wire:model="accessEmail" maxlength="255" error="accessEmail" autocomplete="off" :disabled="$accessEmployee->user !== null" />
                 </x-ui.field>
 
-                <x-ui.field :label="__('Role')" for="access-role" error="accessRole" required
-                            :hint="__('Admin does everything. CEO sees everything and changes nothing. Head of service manages the Service menu. Operator works with tickets.')">
-                    <x-ui.select id="access-role" wire:model="accessRole" error="accessRole">
-                        @foreach ($roles as $value => $label)
-                            <option value="{{ $value }}">{{ $label }}</option>
-                        @endforeach
-                    </x-ui.select>
+                <x-ui.field :label="__('Role')">
+                    <p class="text-sm">
+                        {{ $accessEmployee->position?->name ?? __('not chosen') }}
+                        @if ($accessEmployee->position?->access)
+                            <x-ui.badge color="accent">{{ $accessEmployee->position->access->accessLabel() }}</x-ui.badge>
+                        @else
+                            <x-ui.badge color="warning">{{ __('no access') }}</x-ui.badge>
+                        @endif
+                    </p>
                 </x-ui.field>
 
                 <x-ui.field :label="__('Password')" for="access-password" error="accessPassword" :required="$accessEmployee->user === null"

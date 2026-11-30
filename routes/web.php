@@ -72,9 +72,9 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
         Route::get('/groups/{chat}/edit', GroupForm::class)->whereNumber('chat')->name('groups.edit');
         Route::get('/employees', EmployeeIndex::class)->name('employees.index');
         Route::get('/employees/{contact}', EmployeeForm::class)->whereNumber('contact')->name('employees.edit');
-        Route::get('/positions', PositionIndex::class)->name('positions.index');
-        Route::get('/positions/create', PositionForm::class)->name('positions.create');
-        Route::get('/positions/{position}/edit', PositionForm::class)->whereNumber('position')->name('positions.edit');
+        Route::get('/roles', PositionIndex::class)->name('positions.index');
+        Route::get('/roles/create', PositionForm::class)->name('positions.create');
+        Route::get('/roles/{position}/edit', PositionForm::class)->whereNumber('position')->name('positions.edit');
         Route::get('/clients', ClientIndex::class)->name('clients.index');
         Route::get('/clients/create', ClientForm::class)->name('clients.create');
         Route::get('/clients/{company}/edit', ClientForm::class)->whereUuid('company')->name('clients.edit');
