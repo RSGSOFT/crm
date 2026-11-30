@@ -90,7 +90,7 @@ class Index extends Component
         $product = $this->editing === 0 ? null : $this->product((int) $this->editing);
         $workspaceId = $product?->workspace_id ?? $this->workspaceId();
 
-        abort_unless(WorkspaceScope::canTeach($workspaceId), 403);
+        abort_unless(WorkspaceScope::canManageService($workspaceId), 403);
 
         $this->name = trim((string) preg_replace('/\s+/u', ' ', $this->name));
         $this->model = trim($this->model);
@@ -146,7 +146,7 @@ class Index extends Component
      */
     private function workspaceId(): ?int
     {
-        return array_key_first(WorkspaceScope::teachableWorkspaces());
+        return array_key_first(WorkspaceScope::serviceWorkspaces());
     }
 
     /**
@@ -156,7 +156,7 @@ class Index extends Component
     {
         $product = WorkspaceScope::apply(Product::query())->findOrFail($productId);
 
-        abort_unless(WorkspaceScope::canTeach($product->workspace_id), 403);
+        abort_unless(WorkspaceScope::canManageService($product->workspace_id), 403);
 
         return $product;
     }

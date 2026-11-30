@@ -105,7 +105,7 @@
         </x-slot:head>
 
         @forelse ($chats as $chat)
-            @php($canChange = \App\Panel\WorkspaceScope::canTeach($chat->workspace_id))
+            @php($canChange = \App\Panel\WorkspaceScope::canManageService($chat->workspace_id))
             <x-ui.table.row wire:key="chat-{{ $chat->id }}">
                 <x-ui.table.td>
                     <x-ui.link href="{{ route('panel.chats.show', ['chat' => $chat->id]) }}">{{ \App\Crm\TicketPresenter::chatName($chat) }}</x-ui.link>

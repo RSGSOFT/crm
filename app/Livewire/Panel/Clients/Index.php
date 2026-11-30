@@ -54,7 +54,7 @@ class Index extends Component
 
         return view('livewire.panel.clients.index', [
             'clients' => $clients,
-            'canCreate' => WorkspaceScope::teachableWorkspaces() !== [],
+            'canCreate' => WorkspaceScope::serviceWorkspaces() !== [],
             'types' => CompanyType::options(),
         ])->title(__('Clients'));
     }

@@ -27,7 +27,7 @@
 
         @forelse ($contacts as $contact)
             @php
-                $canChange = \App\Panel\WorkspaceScope::canTeach($contact->workspace_id);
+                $canChange = \App\Panel\WorkspaceScope::canManageService($contact->workspace_id);
                 $names = $chats[$contact->id] ?? [];
             @endphp
             <x-ui.table.row wire:key="contact-{{ $contact->id }}">
@@ -40,6 +40,7 @@
                     <x-ui.badge :color="match ($contact->kind) {
                         \App\Enums\ContactKind::Staff => 'success',
                         \App\Enums\ContactKind::Client => 'info',
+                        \App\Enums\ContactKind::Management => 'accent',
                         default => 'neutral',
                     }">{{ $contact->kind->label() }}</x-ui.badge>
                 </x-ui.table.td>

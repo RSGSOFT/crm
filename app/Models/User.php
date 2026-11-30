@@ -73,6 +73,14 @@ class User extends Authenticatable
     }
 
     /**
+     * May manage chats, clients, contacts, products, our groups and employee cards in the workspace.
+     */
+    public function canManageService(int $workspaceId): bool
+    {
+        return $this->is_platform_admin || ($this->role($workspaceId)?->canManageService() ?? false);
+    }
+
+    /**
      * May take, assign and close tickets in the workspace.
      */
     public function canWorkTickets(int $workspaceId): bool
@@ -87,6 +95,15 @@ class User extends Authenticatable
     {
         return $this->is_platform_admin
             || $this->workspaces->contains(fn (Workspace $workspace): bool => WorkspaceRole::tryFrom((string) $workspace->pivot->role)?->seesBotScreens() ?? false);
+    }
+
+    /**
+     * May open our own groups and the cards of our employees in at least one workspace.
+     */
+    public function seesStaffScreens(): bool
+    {
+        return $this->is_platform_admin
+            || $this->workspaces->contains(fn (Workspace $workspace): bool => WorkspaceRole::tryFrom((string) $workspace->pivot->role)?->seesStaffScreens() ?? false);
     }
 
     public function role(int $workspaceId): ?WorkspaceRole

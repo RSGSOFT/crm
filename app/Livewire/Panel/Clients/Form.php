@@ -76,7 +76,7 @@ class Form extends Component
     public function mount(?string $company = null): void
     {
         if ($company === null) {
-            $workspaces = WorkspaceScope::teachableWorkspaces();
+            $workspaces = WorkspaceScope::serviceWorkspaces();
 
             abort_if($workspaces === [], 403);
 
@@ -88,7 +88,7 @@ class Form extends Component
         // The address carries the uuid; a client of another workspace does not exist for this person.
         $record = WorkspaceScope::apply(Company::query())->where('uuid', $company)->firstOrFail();
 
-        abort_unless(WorkspaceScope::canTeach($record->workspace_id), 403);
+        abort_unless(WorkspaceScope::canManageService($record->workspace_id), 403);
 
         $this->companyId = $record->id;
         $this->name = (string) $record->name;
@@ -185,7 +185,7 @@ class Form extends Component
         // A workspace the person may not manage is refused even if its id is posted by hand.
         $workspaceId = $company?->workspace_id ?? (ctype_digit($this->workspace) ? (int) $this->workspace : 0);
 
-        abort_unless(WorkspaceScope::canTeach($workspaceId), 403);
+        abort_unless(WorkspaceScope::canManageService($workspaceId), 403);
 
         $this->name = trim($this->name);
         $this->phone = trim($this->phone);
@@ -311,7 +311,7 @@ class Form extends Component
 
         return view('livewire.panel.clients.form', [
             'company' => $company,
-            'workspaces' => $company === null ? WorkspaceScope::teachableWorkspaces() : [],
+            'workspaces' => $company === null ? WorkspaceScope::serviceWorkspaces() : [],
             'types' => CompanyType::options(),
             'catalogue' => $this->catalogue($company?->workspace_id ?? (ctype_digit($this->workspace) ? (int) $this->workspace : 0)),
             'chats' => $company === null ? collect() : WorkspaceScope::apply(Conversation::query())
@@ -331,9 +331,9 @@ class Form extends Component
         $company = $this->company();
 
         if ($company === null) {
-            abort_if(WorkspaceScope::teachableWorkspaces() === [], 403);
+            abort_if(WorkspaceScope::serviceWorkspaces() === [], 403);
         } else {
-            abort_unless(WorkspaceScope::canTeach($company->workspace_id), 403);
+            abort_unless(WorkspaceScope::canManageService($company->workspace_id), 403);
         }
 
         return $company;

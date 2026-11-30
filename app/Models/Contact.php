@@ -22,14 +22,30 @@ class Contact extends Model
         return ['meta' => 'array', 'kind' => ContactKind::class];
     }
 
+    /**
+     * One of us: an employee or a member of our management team.
+     */
     public function isStaff(): bool
     {
-        return $this->kind === ContactKind::Staff;
+        return in_array($this->kind, ContactKind::ours(), true);
+    }
+
+    public function isManagement(): bool
+    {
+        return $this->kind === ContactKind::Management;
     }
 
     public function bot(): BelongsTo
     {
         return $this->belongsTo(Bot::class);
+    }
+
+    /**
+     * Our employee's login to the panel, when they have one.
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function displayName(): string

@@ -26,7 +26,7 @@ class Dashboard extends Component
                 ['label' => __('Open tickets'), 'value' => (clone $open)->count()],
                 ['label' => __('Waiting for a first answer'), 'value' => (clone $open)->whereNull('first_reply_at')->count()],
                 ['label' => __('Clients'), 'value' => WorkspaceScope::apply(Company::query())->count()],
-                ['label' => __('Our employees'), 'value' => WorkspaceScope::apply(Contact::query())->where('kind', ContactKind::Staff)->count()],
+                ['label' => __('Our employees'), 'value' => WorkspaceScope::apply(Contact::query())->whereIn('kind', ContactKind::ours())->count()],
             ],
             'tickets' => (clone $open)->with(['company', 'conversation.contact'])->orderByDesc('last_message_at')->limit(8)->get(),
         ])->title(__('Overview'));

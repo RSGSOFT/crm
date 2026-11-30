@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: 3c77360 -->
+<!-- last-recorded-commit: a20afdc -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -659,3 +659,16 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Not built: the teachable list of image types and the queue of unrecognised pictures (step 2); what to do with a payment screenshot beyond recording it.
 - Not verified: nothing above was tried with real Telegram, real Claude or real NeuronAI; NeuronAI accepting Telegram video files is unknown; no browser check reported.
 - Next: nightly analytics (E2) with profile steps and knowledge from teacher answers; HRD reports (E3).
+
+### Done (late night)
+- Commit `a20afdc` "Fix teaching_relays migration on MySQL: index name over 64 characters" (and the chronology-only commit `abd0c3d`). The owner ran `php artisan migrate --force` on the server (MySQL, database `rservice_db`): migrations `2026_11_28_000001`..`000009` ran; `000010` (create `teaching_relays`) failed with error 1059, because the generated index name `teaching_relays_bot_id_teaching_chat_id_teaching_message_id_index` is 65 characters and MySQL allows 64. The failed run left an empty `teaching_relays` table on the server.
+- Fix: the index is named by hand, `teaching_relays_question_index`, and the migration starts with `Schema::dropIfExists('teaching_relays')` so it can run again. Other index and foreign key names in the `2026_11_28` migrations were checked; none is over 64.
+- Tests: `ManualTicketsTest` failed once only because the suite ran outside working hours. `phpunit.xml` now sets `BOTS_WORK_DAYS=1..7`, `BOTS_WORK_FROM=00:00`, `BOTS_WORK_TO=23:59`, so tests do not depend on the clock. 278 tests pass (SQLite).
+
+### Decisions (late night)
+- Deliberate exception to the rule "never edit an existing migration": migration `000010` never completed on any installed database, so editing it is safe.
+- Lesson: SQLite tests do not catch MySQL identifier length limits; new index names need a manual length check.
+
+### Open items / next steps (late night)
+- The owner must pull on the server and run `php artisan migrate --force`, then `php artisan optimize`. Migrations `000010`, `000011`, `000012` should run. **Done the same night:** the owner pushed `a20afdc` after signing in to GitHub again and reported "migrated ok"; the server schema now matches the code.
+- Real checks through the bot (Telegram, Claude, NeuronAI) wait for the owner's word "test".

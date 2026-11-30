@@ -80,7 +80,7 @@
                 <x-ui.table.td>{{ $product->holdings_count }}</x-ui.table.td>
                 <x-ui.table.td>{{ $product->documents_count }}</x-ui.table.td>
                 <x-ui.table.td actions>
-                    @if (\App\Panel\WorkspaceScope::canTeach($product->workspace_id))
+                    @if (\App\Panel\WorkspaceScope::canManageService($product->workspace_id))
                         <x-ui.button size="sm" wire:click="edit({{ $product->id }})">{{ __('Edit') }}</x-ui.button>
                     @endif
                 </x-ui.table.td>

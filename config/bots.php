@@ -223,6 +223,29 @@ return [
         'mask' => (bool) env('BOTS_MASK_PERSONAL_DATA', true),
     ],
 
+    'employees' => [
+        // Every evening the model writes a working note about each of our employees from their conversations.
+        'notes' => (bool) env('BOTS_EMPLOYEE_NOTES', true),
+        // From this time of day (timezone above) the notes of the day are written.
+        'note_time' => env('BOTS_EMPLOYEE_NOTE_TIME', '20:00'),
+        'note_model' => env('BOTS_EMPLOYEE_NOTE_MODEL', 'claude-haiku-5-5'),
+        // uz, ru or en: the language the note is written in.
+        'note_language' => env('BOTS_EMPLOYEE_NOTE_LANGUAGE', env('APP_LOCALE', 'uz')),
+        'note_timeout' => (int) env('BOTS_EMPLOYEE_NOTE_TIMEOUT', 25),
+        'note_max_tokens' => (int) env('BOTS_EMPLOYEE_NOTE_MAX_TOKENS', 2000),
+        // Seconds one run of the scheduler may spend on notes; the rest are written in the next minutes.
+        'note_seconds' => (int) env('BOTS_EMPLOYEE_NOTE_SECONDS', 40),
+        // How many times in one evening the model is asked about the same person after a failure.
+        'note_tries' => 3,
+        // The first note reads this many days back; later ones read from where the last one stopped.
+        'note_first_days' => 7,
+        // Limits of one reading: the employee's own messages, characters in all, and how far before
+        // their first message a chat is read (in message ids).
+        'note_messages' => 150,
+        'note_characters' => 60000,
+        'note_context_ids' => 30,
+    ],
+
     'cases' => [
         // An open ticket with no new message for this many hours is closed by the scheduler.
         'silence_hours' => (int) env('BOTS_CASE_SILENCE_HOURS', 24),

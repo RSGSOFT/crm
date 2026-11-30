@@ -36,7 +36,7 @@
         </x-slot:head>
 
         @forelse ($clients as $client)
-            @php($canChange = \App\Panel\WorkspaceScope::canTeach($client->workspace_id))
+            @php($canChange = \App\Panel\WorkspaceScope::canManageService($client->workspace_id))
             <x-ui.table.row hover wire:key="client-{{ $client->id }}">
                 <x-ui.table.td class="font-medium">
                     @if ($canChange)

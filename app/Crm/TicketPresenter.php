@@ -114,7 +114,7 @@ final class TicketPresenter
     public static function staffOptions(?int $workspaceId = null): array
     {
         return WorkspaceScope::apply(Contact::query())
-            ->where('kind', ContactKind::Staff)
+            ->whereIn('kind', ContactKind::ours())
             ->when($workspaceId !== null, fn (Builder $query) => $query->where('workspace_id', $workspaceId))
             ->orderBy('first_name')
             ->get()

@@ -28,6 +28,7 @@ final class TaskMonitor
         'crm:sort-tickets' => 1,
         'crm:ask-if-solved' => 5,
         'crm:close-silent-tickets' => 10,
+        'crm:employee-notes' => 1,
     ];
 
     private const string PREFIX = 'platform:task:';
@@ -142,6 +143,7 @@ final class TaskMonitor
             'crm:sort-tickets' => __('Sort new messages into tickets'),
             'crm:ask-if-solved' => __('Ask clients whether the question is solved'),
             'crm:close-silent-tickets' => __('Close tickets after a long silence'),
+            'crm:employee-notes' => __('Write the evening notes about employees'),
             default => $name,
         };
     }

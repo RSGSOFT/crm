@@ -59,6 +59,31 @@ final class WorkspaceScope
             ->all();
     }
 
+    /**
+     * Workspaces whose service side the logged-in person manages: id => name.
+     *
+     * @return array<int, string>
+     */
+    public static function serviceWorkspaces(): array
+    {
+        return self::apply(Workspace::query(), 'id')
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (Workspace $workspace): bool => self::canManageService($workspace->id))
+            ->mapWithKeys(fn (Workspace $workspace): array => [$workspace->id => $workspace->name])
+            ->all();
+    }
+
+    public static function canManageService(?int $workspaceId): bool
+    {
+        return $workspaceId !== null && (self::user()?->canManageService($workspaceId) ?? false);
+    }
+
+    public static function seesStaffScreens(): bool
+    {
+        return self::user()?->seesStaffScreens() ?? false;
+    }
+
     public static function canWorkTickets(?int $workspaceId): bool
     {
         return $workspaceId !== null && (self::user()?->canWorkTickets($workspaceId) ?? false);

@@ -17,7 +17,7 @@ class PlatformMakeUser extends Command
         {--name= : Their name; asked when omitted for a new person}
         {--admin : Platform admin: sees and manages every workspace}
         {--workspace= : Slug or id of a workspace to add the person to}
-        {--role=operator : Role in that workspace: admin, ceo or operator}
+        {--role=operator : Role in that workspace: admin, ceo, head or operator}
         {--password : Ask for a new password for an existing person}';
 
     protected $description = 'Create a person who can log into /panel, or change their access';

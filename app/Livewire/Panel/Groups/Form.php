@@ -110,7 +110,7 @@ class Form extends Component
             ->whereIn('purpose', Index::PURPOSES)
             ->findOrFail($this->chatId);
 
-        abort_unless(WorkspaceScope::canTeach($group->workspace_id), 403);
+        abort_unless(WorkspaceScope::canManageService($group->workspace_id), 403);
 
         return $group;
     }

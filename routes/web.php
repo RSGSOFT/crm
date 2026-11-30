@@ -15,6 +15,8 @@ use App\Livewire\Panel\Clients\Form as ClientForm;
 use App\Livewire\Panel\Clients\Index as ClientIndex;
 use App\Livewire\Panel\Contacts\Index as ContactIndex;
 use App\Livewire\Panel\Dashboard;
+use App\Livewire\Panel\Employees\Form as EmployeeForm;
+use App\Livewire\Panel\Employees\Index as EmployeeIndex;
 use App\Livewire\Panel\Files\Index as FileIndex;
 use App\Livewire\Panel\Groups\Form as GroupForm;
 use App\Livewire\Panel\Groups\Index as GroupIndex;
@@ -66,6 +68,8 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
         Route::get('/products', ProductIndex::class)->name('products.index');
         Route::get('/groups', GroupIndex::class)->name('groups.index');
         Route::get('/groups/{chat}/edit', GroupForm::class)->whereNumber('chat')->name('groups.edit');
+        Route::get('/employees', EmployeeIndex::class)->name('employees.index');
+        Route::get('/employees/{contact}', EmployeeForm::class)->whereNumber('contact')->name('employees.edit');
         Route::get('/clients', ClientIndex::class)->name('clients.index');
         Route::get('/clients/create', ClientForm::class)->name('clients.create');
         Route::get('/clients/{company}/edit', ClientForm::class)->whereUuid('company')->name('clients.edit');

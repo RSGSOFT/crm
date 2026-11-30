@@ -9,8 +9,8 @@ use App\Models\ConversationCase;
 use App\Models\User;
 
 /**
- * The side menu of the panel, by role: operators see the Service group only,
- * the CEO also sees the bot's screens, admins also see Settings.
+ * The side menu of the panel, by role: operators see the Service group only, the head of service
+ * also our groups and employees, the CEO also the bot's screens, admins also Settings.
  */
 final class Menu
 {
@@ -30,10 +30,13 @@ final class Menu
             ],
         ]];
 
-        if ($user->seesBotScreens()) {
-            // Our own groups and what the AI is told about them: not daily work of an operator.
+        if ($user->seesStaffScreens()) {
+            // Our own groups and our employees, and what the AI is told about them: not daily work of an operator.
             $groups[0]['items'][] = self::item(__('RSG groups'), 'panel.groups.index', 'user-group');
+            $groups[0]['items'][] = self::item(__('Employees'), 'panel.employees.index', 'identification');
+        }
 
+        if ($user->seesBotScreens()) {
             $groups[] = [
                 'label' => __('AI bot'),
                 'items' => [

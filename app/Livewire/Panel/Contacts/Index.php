@@ -146,7 +146,7 @@ class Index extends Component
     {
         $contact = WorkspaceScope::apply(Contact::query())->findOrFail($contactId);
 
-        abort_unless(WorkspaceScope::canTeach($contact->workspace_id), 403);
+        abort_unless(WorkspaceScope::canManageService($contact->workspace_id), 403);
 
         return $contact;
     }

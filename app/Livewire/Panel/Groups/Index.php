@@ -26,12 +26,12 @@ class Index extends Component
 
     public function mount(): void
     {
-        abort_unless(WorkspaceScope::seesBotScreens(), 403);
+        abort_unless(WorkspaceScope::seesStaffScreens(), 403);
     }
 
     public function render(): View
     {
-        abort_unless(WorkspaceScope::seesBotScreens(), 403);
+        abort_unless(WorkspaceScope::seesStaffScreens(), 403);
 
         $groups = WorkspaceScope::apply(Conversation::query())
             ->where('source', ConversationSource::Live)

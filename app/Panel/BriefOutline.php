@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Panel;
 
 /**
- * The headings an admin fills in when describing a group, a client or our company for the model.
+ * The headings an admin fills in when describing a group, an employee, a client or our company for the model.
  */
 final class BriefOutline
 {
@@ -19,6 +19,18 @@ final class BriefOutline
             __('What the bot may do and must never do here:'),
             __('Our words and abbreviations:'),
             __('Language of the group:'),
+        ]);
+    }
+
+    public static function employee(): string
+    {
+        return implode("\n\n", [
+            __('Position and what they do:'),
+            __('What they are responsible for:'),
+            __('Clients and groups they work with:'),
+            __('What they decide themselves and what they pass on:'),
+            __('Working hours:'),
+            __('Languages they write in:'),
         ]);
     }
 

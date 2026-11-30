@@ -119,7 +119,7 @@ class Index extends Component
      */
     public function addTag(): void
     {
-        $workspaceId = array_key_first(WorkspaceScope::teachableWorkspaces());
+        $workspaceId = array_key_first(WorkspaceScope::serviceWorkspaces());
 
         abort_if($workspaceId === null, 403);
 
@@ -154,7 +154,7 @@ class Index extends Component
     {
         $tag = WorkspaceScope::apply(Tag::query())->findOrFail($tagId);
 
-        abort_unless(WorkspaceScope::canTeach($tag->workspace_id), 403);
+        abort_unless(WorkspaceScope::canManageService($tag->workspace_id), 403);
 
         $tag->delete();
 
@@ -282,7 +282,7 @@ class Index extends Component
             'purposes' => ChatPurpose::options(),
             'newGroups' => WorkspaceScope::apply(Conversation::query())->where('source', ConversationSource::Live)->where('purpose', ChatPurpose::New)->count(),
             'tags' => WorkspaceScope::apply(Tag::query())->withCount('conversations')->orderBy('name')->get(),
-            'canManageTags' => WorkspaceScope::teachableWorkspaces() !== [],
+            'canManageTags' => WorkspaceScope::serviceWorkspaces() !== [],
             'companies' => $editingChat === null ? [] : $this->companies($editingChat->workspace_id),
             'locations' => ctype_digit($this->editCompany) ? $this->locations((int) $this->editCompany) : [],
         ])->title(__('Conversations'));
@@ -295,7 +295,7 @@ class Index extends Component
     {
         $chat = WorkspaceScope::apply(Conversation::query())->where('source', ConversationSource::Live)->findOrFail($chatId);
 
-        abort_unless(WorkspaceScope::canTeach($chat->workspace_id), 403);
+        abort_unless(WorkspaceScope::canManageService($chat->workspace_id), 403);
 
         return $chat;
     }

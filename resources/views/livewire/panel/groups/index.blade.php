@@ -42,7 +42,7 @@
                 </x-ui.table.td>
                 <x-ui.table.td muted>{{ $group->last_message_at?->diffForHumans() ?? '—' }}</x-ui.table.td>
                 <x-ui.table.td actions>
-                    @if (\App\Panel\WorkspaceScope::canTeach($group->workspace_id))
+                    @if (\App\Panel\WorkspaceScope::canManageService($group->workspace_id))
                         <x-ui.button size="sm" :href="route('panel.groups.edit', ['chat' => $group->id])">{{ __('Edit') }}</x-ui.button>
                     @endif
                 </x-ui.table.td>

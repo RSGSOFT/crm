@@ -1,5 +1,6 @@
 <?php
 
+use App\Crm\EmployeeNotes;
 use App\Crm\SolvedQuestion;
 use App\Crm\TicketSorter;
 use App\Crm\TicketTracker;
@@ -64,6 +65,14 @@ Schedule::call(fn () => TaskMonitor::run('crm:ask-if-solved', function (): void 
 Schedule::call(fn () => TaskMonitor::run('crm:close-silent-tickets', function (): void {
     app(TicketTracker::class)->closeSilent();
 }))->everyTenMinutes()->name('crm:close-silent-tickets')->withoutOverlapping(5);
+
+/*
+| The evening note about each employee: nothing happens before the hour in bots.employees.note_time;
+| from then on the notes that are due are written, a few per minute.
+*/
+Schedule::call(fn () => TaskMonitor::run('crm:employee-notes', function (): void {
+    app(EmployeeNotes::class)->writeDue();
+}))->everyMinute()->name('crm:employee-notes')->withoutOverlapping(5);
 
 Schedule::call(fn () => TaskMonitor::run('bots:eval-recover', function (): void {
     app(EvalRunner::class)->recoverStalled();
