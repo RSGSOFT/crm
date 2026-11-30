@@ -2,6 +2,8 @@
 
 use App\Crm\EmployeeNotes;
 use App\Crm\SolvedQuestion;
+use App\Crm\TaskBoard;
+use App\Crm\TaskFinder;
 use App\Crm\TicketSorter;
 use App\Crm\TicketTracker;
 use App\Evals\EvalRunner;
@@ -65,6 +67,18 @@ Schedule::call(fn () => TaskMonitor::run('crm:ask-if-solved', function (): void 
 Schedule::call(fn () => TaskMonitor::run('crm:close-silent-tickets', function (): void {
     app(TicketTracker::class)->closeSilent();
 }))->everyTenMinutes()->name('crm:close-silent-tickets')->withoutOverlapping(5);
+
+/*
+| The accounting group: requests to the accountant become tasks, and open tasks are repeated
+| to the group in the accountant's working hours.
+*/
+Schedule::call(fn () => TaskMonitor::run('crm:find-tasks', function (): void {
+    app(TaskFinder::class)->findWaiting();
+}))->everyMinute()->name('crm:find-tasks')->withoutOverlapping(5);
+
+Schedule::call(fn () => TaskMonitor::run('crm:remind-tasks', function (): void {
+    app(TaskBoard::class)->remindDue();
+}))->everyMinute()->name('crm:remind-tasks')->withoutOverlapping(5);
 
 /*
 | The evening note about each employee: nothing happens before the hour in bots.employees.note_time;

@@ -29,8 +29,10 @@ use App\Livewire\Panel\Products\Index as ProductIndex;
 use App\Livewire\Panel\Questions\Form as QuestionForm;
 use App\Livewire\Panel\Questions\Index as QuestionIndex;
 use App\Livewire\Panel\Settings\OurCompany;
+use App\Livewire\Panel\Settings\Recordings;
 use App\Livewire\Panel\Settings\Tasks;
 use App\Livewire\Panel\Settings\Webhook;
+use App\Livewire\Panel\Tasks\Index as TaskIndex;
 use App\Livewire\Panel\Tickets\Index as TicketIndex;
 use App\Livewire\Panel\Tickets\Show as TicketShow;
 use App\Models\ConversationCase;
@@ -97,7 +99,9 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
         Route::get('/checks/{check}', CheckShow::class)->whereNumber('check')->name('checks.show');
         Route::get('/files', FileIndex::class)->name('files.index');
 
+        Route::get('/tasks', TaskIndex::class)->name('tasks.index');
         Route::get('/settings/company', OurCompany::class)->name('settings.company');
+        Route::get('/settings/recordings', Recordings::class)->name('settings.recordings');
         Route::get('/settings/webhook', Webhook::class)->name('settings.webhook');
         Route::get('/settings/tasks', Tasks::class)->name('settings.tasks');
     });

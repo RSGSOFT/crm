@@ -25,6 +25,9 @@
                 <x-ui.checkbox wire:model="takesTickets" :label="__('Tickets can be assigned to people with this role')" :disabled="! $canManage"
                                :description="__('On: such a person is in the list on the ticket page and becomes the owner of a ticket by answering the client first.')" />
 
+                <x-ui.checkbox wire:model="doesAccounting" :label="__('People with this role do the tasks of the accounting group')" :disabled="! $canManage"
+                               :description="__('On: only such a person may press Done or Not yet under a task in the accounting group, and their own messages there are not taken for requests.')" />
+
                 <x-ui.checkbox wire:model="isActive" :label="__('The role is in use')" :disabled="! $canManage"
                                :description="__('Switched off: it stays with the people who have it, but cannot be chosen for others, and tickets are no longer assigned by it. Their access to the CRM does not change.')" />
             </div>

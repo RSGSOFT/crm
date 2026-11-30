@@ -8,6 +8,7 @@ use App\Channels\Data\ActionReply;
 use App\Channels\Data\IncomingAction;
 use App\Crm\Clients;
 use App\Crm\SolvedQuestion;
+use App\Crm\TaskBoard;
 use App\Crm\TicketTracker;
 use App\Llm\LlmManager;
 use App\Models\Bot;
@@ -59,6 +60,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->make(ActionHandlers::class)->register(
             SolvedQuestion::HANDLER,
             fn (Bot $bot, IncomingAction $action): ?ActionReply => $this->app->make(SolvedQuestion::class)->answer($bot, $action),
+        );
+
+        $this->app->make(ActionHandlers::class)->register(
+            TaskBoard::HANDLER,
+            fn (Bot $bot, IncomingAction $action): ?ActionReply => $this->app->make(TaskBoard::class)->answer($bot, $action),
         );
     }
 }

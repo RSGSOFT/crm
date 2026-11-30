@@ -82,7 +82,7 @@ final class VoiceListener
     {
         return (bool) config('bots.voice.show_in_our_chats')
             && $conversation->isGroup()
-            && in_array($conversation->purpose, [ChatPurpose::Operators, ChatPurpose::Management, ChatPurpose::Internal, ChatPurpose::Teaching], true);
+            && in_array($conversation->purpose, [ChatPurpose::Operators, ChatPurpose::Management, ChatPurpose::Accounting, ChatPurpose::Internal, ChatPurpose::Teaching], true);
     }
 
     /**
@@ -119,8 +119,14 @@ final class VoiceListener
      */
     private function heard(Bot $bot, array $block, int $timeout): array
     {
-        if ((int) ($block['duration'] ?? 0) > (int) config('bots.voice.max_seconds')
-            || (int) ($block['size'] ?? 0) > (int) config('bots.voice.max_bytes')) {
+        // The shortest and the longest recording an admin allows, separately for voice and video.
+        $refusal = VoiceLimits::refusal((int) $bot->workspace_id, $block);
+
+        if ($refusal !== null) {
+            return $block + ['transcript_error' => $refusal];
+        }
+
+        if ((int) ($block['size'] ?? 0) > (int) config('bots.voice.max_bytes')) {
             return $block + ['transcript_error' => 'too long'];
         }
 

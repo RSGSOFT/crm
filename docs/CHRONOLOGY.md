@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: c3061d4 -->
+<!-- last-recorded-commit: bd41502 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -721,3 +721,21 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Server needs: `git pull`, `php artisan migrate --force`, `php artisan optimize`; then set a position for every employee who should receive tickets, and give the bot the "delete messages" right in client groups.
 - Open: question 36 (position of a client's contact), question 37 (Telegram link for passwords), and what "cabinet for employees" should mean.
 - Not verified: screens in a browser by the developer; anything with real Claude or real Telegram.
+
+## 2026-11-30 (continued, evening)
+
+### Done
+- One entity "role" instead of role plus position (`bd41502`, pushed). The table is still `positions` and the model `Position`; on screen it is "Roles" at `/panel/roles`. New column `positions.access` (`admin`, `ceo`, `head`, `operator`, or empty = no access); migration `2026_11_30_000002` sets access on the starting roles, adds the Administrator role, and gives every person who has a login the role matching the access they have today, so nobody's access changes on update.
+- `App\Crm\RoleAccess`: the login of an employee opens what their role says; a role with no access closes the panel. The access window in the employees list and the card now ask only for email and password.
+- Transcripts in our chats: in our own groups (operators, management, internal, teaching) the bot replies to a voice or video recording with its text once (`BOTS_VOICE_SHOW_IN_OUR_CHATS`, default on); never in client chats.
+- 294 tests pass (SQLite).
+
+### Decisions
+- Owner asked "why we have role and lavozim?". The executor explained the split (role = CRM access, position = the job, read by the AI) and offered two ways to make it clearer. Owner: "merge them should be one entity role". This reverses the split the owner agreed to earlier the same day.
+- Guards kept from the executor's objections: access is still one of four fixed levels checked by code; only an admin sets a role's access level; the head of service cannot give a role with different access to a person who has a login; nobody can change their own access.
+- Owner: in our chats, write the transcription of voice and video as a reply to that message. Executor's objections: twice as many messages in a busy group; recognition mistakes visible to everyone.
+
+### Open items / next steps
+- Server needs: `git pull`, `php artisan migrate --force` (migrations `2026_11_30_000001` and `000002`), `php artisan optimize`; then set a role for every employee who should receive tickets.
+- Open: question 36 (position of a client's contact), question 37 (Telegram link for passwords).
+- Not verified: screens in a browser by the developer; anything with real Telegram, NeuronAI or Claude.

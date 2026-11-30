@@ -44,6 +44,14 @@ class Contact extends Model
     }
 
     /**
+     * Our person whose role does the tasks of the accounting group: only they close such a task.
+     */
+    public function doesAccounting(): bool
+    {
+        return $this->isStaff() && (bool) $this->position?->is_active && (bool) $this->position?->does_accounting;
+    }
+
+    /**
      * What this person does in our company, when it is set.
      */
     public function position(): BelongsTo

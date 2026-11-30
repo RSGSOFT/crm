@@ -29,6 +29,8 @@ final class TaskMonitor
         'crm:ask-if-solved' => 5,
         'crm:close-silent-tickets' => 10,
         'crm:employee-notes' => 1,
+        'crm:find-tasks' => 1,
+        'crm:remind-tasks' => 1,
     ];
 
     private const string PREFIX = 'platform:task:';
@@ -144,6 +146,8 @@ final class TaskMonitor
             'crm:ask-if-solved' => __('Ask clients whether the question is solved'),
             'crm:close-silent-tickets' => __('Close tickets after a long silence'),
             'crm:employee-notes' => __('Write the evening notes about employees'),
+            'crm:find-tasks' => __('Find requests to the accountant in the accounting group'),
+            'crm:remind-tasks' => __('Remind the accounting group about open tasks'),
             default => $name,
         };
     }

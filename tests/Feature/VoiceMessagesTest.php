@@ -8,6 +8,7 @@ use App\Enums\ChatPurpose;
 use App\Enums\MessageStatus;
 use App\Livewire\Panel\Bots\Settings as BotSettings;
 use App\Livewire\Panel\Chats\Index as ChatIndex;
+use App\Livewire\Panel\Settings\Recordings;
 use App\Models\Bot;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -177,6 +178,51 @@ class VoiceMessagesTest extends TestCase
 
         $this->assertSame(0, $this->speechCalls());
         $this->assertSame('too long', Message::where('role', 'user')->sole()->voiceBlocks()[0]['transcript_error']);
+    }
+
+    public function test_an_admin_sets_the_shortest_and_longest_recording_for_voice_and_for_video(): void
+    {
+        $admin = User::factory()->create();
+        $admin->workspaces()->attach($this->bot->workspace_id, ['role' => 'admin']);
+        $operator = User::factory()->create();
+        $operator->workspaces()->attach($this->bot->workspace_id, ['role' => 'operator']);
+
+        $this->actingAs($operator)->get('/panel/settings/recordings')->assertForbidden();
+        $this->actingAs($admin)->get('/panel/settings/recordings')->assertOk()->assertSee('Voice messages and audio');
+
+        Livewire::test(Recordings::class)
+            ->assertSet('voiceMin', '0')
+            ->assertSet('voiceMax', '120')
+            ->set('voiceMin', '10')->set('voiceMax', '5')
+            ->call('save')
+            ->assertHasErrors('voiceMax')
+            ->set('voiceMax', '9000')
+            ->call('save')
+            ->assertHasErrors('voiceMax')
+            ->set('voiceMin', '3')->set('voiceMax', '60')->set('videoMin', '0')->set('videoMax', '300')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Saved');
+
+        $this->fakeSpeech('Касса не включается');
+        $this->fakeProviders([$this->claudeText('One.'), $this->claudeText('Two.'), $this->claudeText('Three.'), $this->claudeText('Four.')]);
+
+        // Voice: 2 s is too short, 90 s too long, 30 s is heard.
+        $this->postUpdate($this->bot, $this->voiceUpdate(1, ['voice' => ['duration' => 2, 'file_unique_id' => 'a']]));
+        $this->postUpdate($this->bot, $this->voiceUpdate(2, ['voice' => ['duration' => 90, 'file_unique_id' => 'b']]));
+        $this->postUpdate($this->bot, $this->voiceUpdate(3, ['voice' => ['duration' => 30, 'file_unique_id' => 'c']]));
+
+        // Video has its own limits: 200 s is heard although a voice message of that length is not.
+        $video = $this->telegramUpdate('', 4, ['video' => ['file_id' => 'VIDEO-1', 'file_unique_id' => 'd', 'duration' => 200, 'mime_type' => 'video/mp4', 'file_size' => 900_000]]);
+        unset($video['message']['text']);
+        $this->postUpdate($this->bot, $video);
+
+        $blocks = Message::where('role', 'user')->orderBy('id')->get()->map(fn (Message $message): array => $message->voiceBlocks()[0])->all();
+        $this->assertSame('too short', $blocks[0]['transcript_error']);
+        $this->assertSame('too long', $blocks[1]['transcript_error']);
+        $this->assertSame('Касса не включается', $blocks[2]['transcript']);
+        $this->assertSame('Касса не включается', $blocks[3]['transcript']);
+        $this->assertSame(2, $this->speechCalls());
     }
 
     public function test_group_talk_the_bot_does_not_answer_is_still_heard_as_context(): void

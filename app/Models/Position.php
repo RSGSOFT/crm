@@ -46,7 +46,7 @@ class Position extends Model
 
     protected function casts(): array
     {
-        return ['takes_tickets' => 'boolean', 'is_active' => 'boolean', 'proposal_at' => 'datetime', 'access' => WorkspaceRole::class];
+        return ['takes_tickets' => 'boolean', 'does_accounting' => 'boolean', 'is_active' => 'boolean', 'proposal_at' => 'datetime', 'access' => WorkspaceRole::class];
     }
 
     /**
@@ -61,7 +61,7 @@ class Position extends Model
         $defaults = [...self::DEFAULTS, ['name' => 'Administrator', 'takes_tickets' => false, 'description' => self::ADMINISTRATOR]];
 
         foreach ($defaults as $position) {
-            self::create($position + ['workspace_id' => $workspaceId, 'access' => self::ACCESS[$position['name']] ?? null]);
+            self::create($position + ['workspace_id' => $workspaceId, 'access' => self::ACCESS[$position['name']] ?? null, 'does_accounting' => $position['name'] === 'Accountant']);
         }
     }
 

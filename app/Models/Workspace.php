@@ -17,6 +17,14 @@ class Workspace extends Model
 
     protected $guarded = [];
 
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['settings' => 'array'];
+    }
+
     public function bots(): HasMany
     {
         return $this->hasMany(Bot::class);

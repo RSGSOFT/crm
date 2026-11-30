@@ -24,6 +24,9 @@ enum ChatPurpose: string
     /** The management group that receives reports. */
     case Management = 'management';
 
+    /** Our accounting group: colleagues ask the accountant for documents there, and the bot keeps the tasks. */
+    case Accounting = 'accounting';
+
     /** Any other chat of our own team. */
     case Internal = 'internal';
 
@@ -35,6 +38,7 @@ enum ChatPurpose: string
             self::Operators => __('Operators\' group'),
             self::Teaching => __('Teaching group'),
             self::Management => __('Management group (reports)'),
+            self::Accounting => __('Accounting group (tasks for the accountant)'),
             self::Internal => __('Our internal chat'),
         };
     }

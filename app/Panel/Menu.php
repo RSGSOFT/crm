@@ -6,6 +6,7 @@ namespace App\Panel;
 
 use App\Enums\CaseStatus;
 use App\Models\ConversationCase;
+use App\Models\Task;
 use App\Models\User;
 
 /**
@@ -32,6 +33,7 @@ final class Menu
 
         if ($user->seesStaffScreens()) {
             // Our own groups and our employees, and what the AI is told about them: not daily work of an operator.
+            $groups[0]['items'][] = self::item(__('Tasks'), 'panel.tasks.index', 'clipboard-document-list', self::openTasks());
             $groups[0]['items'][] = self::item(__('RSG groups'), 'panel.groups.index', 'user-group');
             $groups[0]['items'][] = self::item(__('Employees'), 'panel.employees.index', 'identification');
             $groups[0]['items'][] = self::item(__('Roles'), 'panel.positions.index', 'briefcase');
@@ -55,6 +57,7 @@ final class Menu
                 'label' => __('Settings'),
                 'items' => [
                     self::item(__('Our company'), 'panel.settings.company', 'building-office-2'),
+                    self::item(__('Voice and video'), 'panel.settings.recordings', 'microphone'),
                     self::item(__('Telegram webhook'), 'panel.settings.webhook', 'signal'),
                     self::item(__('Background tasks'), 'panel.settings.tasks', 'clock'),
                 ],
@@ -70,6 +73,13 @@ final class Menu
     private static function item(string $label, string $route, string $icon, ?string $badge = null): array
     {
         return ['label' => $label, 'url' => route($route), 'icon' => $icon, 'active' => request()->routeIs($route) || request()->routeIs(preg_replace('/\.index$/', '.*', $route)), 'badge' => $badge];
+    }
+
+    private static function openTasks(): ?string
+    {
+        $open = WorkspaceScope::apply(Task::query())->where('status', Task::OPEN)->count();
+
+        return $open === 0 ? null : (string) $open;
     }
 
     private static function openTickets(): ?string

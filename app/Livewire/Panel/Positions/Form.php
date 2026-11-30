@@ -33,6 +33,8 @@ class Form extends Component
 
     public bool $takesTickets = false;
 
+    public bool $doesAccounting = false;
+
     /** admin, ceo, head, operator, or empty: what a login with this role opens in the panel. */
     public string $access = '';
 
@@ -54,6 +56,7 @@ class Form extends Component
         $this->name = (string) $record->name;
         $this->description = (string) $record->description;
         $this->takesTickets = (bool) $record->takes_tickets;
+        $this->doesAccounting = (bool) $record->does_accounting;
         $this->access = (string) $record->access?->value;
         $this->isActive = (bool) $record->is_active;
     }
@@ -99,6 +102,7 @@ class Form extends Component
             'access' => $this->access === '' ? null : $this->access,
             'description' => $this->description === '' ? null : $this->description,
             'takes_tickets' => $this->takesTickets,
+            'does_accounting' => $this->doesAccounting,
             'is_active' => $this->isActive,
         ];
 

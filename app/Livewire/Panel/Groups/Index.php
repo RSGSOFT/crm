@@ -22,7 +22,7 @@ use Livewire\Component;
 class Index extends Component
 {
     /** @var list<ChatPurpose> */
-    public const array PURPOSES = [ChatPurpose::Operators, ChatPurpose::Teaching, ChatPurpose::Management, ChatPurpose::Internal];
+    public const array PURPOSES = [ChatPurpose::Operators, ChatPurpose::Teaching, ChatPurpose::Management, ChatPurpose::Accounting, ChatPurpose::Internal];
 
     public function mount(): void
     {

@@ -286,8 +286,12 @@ return [
         'listen' => (bool) env('BOTS_VOICE_LISTEN', false),
         // A language code (uz, ru, ...) or "auto".
         'language' => env('BOTS_VOICE_LANGUAGE', 'auto'),
-        // Longer or larger recordings are not sent for transcription.
+        // Shorter, longer or larger recordings are not sent for transcription. The seconds are the defaults:
+        // an admin sets his own for voice and for video in Settings (App\Speech\VoiceLimits),
+        // never above ceiling_seconds.
+        'min_seconds' => (int) env('BOTS_VOICE_MIN_SECONDS', 0),
         'max_seconds' => (int) env('BOTS_VOICE_MAX_SECONDS', 120),
+        'ceiling_seconds' => 600,
         'max_bytes' => (int) env('BOTS_VOICE_MAX_BYTES', 20 * 1024 * 1024),
         // Seconds for one transcription. It is spent out of agent.total_budget, before the model is asked.
         'timeout' => (int) env('BOTS_VOICE_TIMEOUT', 15),
@@ -311,6 +315,31 @@ return [
             'api_key' => env('NEURONAI_API_KEY'),
             'base_url' => env('NEURONAI_BASE_URL', 'https://my.neuronai.uz/api/v1'),
         ],
+    ],
+
+    /*
+    | Tasks for the accountant, found by the model in the accounting group (App\Crm\TaskFinder, TaskBoard).
+    */
+    'tasks' => [
+        // Off: the group is not read and no task is made by itself.
+        'auto' => (bool) env('BOTS_TASKS_AUTO', true),
+        'model' => env('BOTS_TASK_MODEL', 'claude-haiku-5-5'),
+        'timeout' => (int) env('BOTS_TASK_TIMEOUT', 20),
+        // Seconds one run of the scheduled task may take.
+        'find_seconds' => (int) env('BOTS_TASK_FIND_SECONDS', 25),
+        // The group must be quiet this long before its new messages are read.
+        'quiet_seconds' => 30,
+        'max_messages' => 30,
+        'max_age_hours' => 24,
+        // When the model keeps failing, messages older than this are let go.
+        'give_up_minutes' => 15,
+
+        // While tasks are open, the list of them is repeated in the group this often. 0: never.
+        'remind_minutes' => (int) env('BOTS_TASK_REMIND_MINUTES', 30),
+        // The accountant's working days and hours, in the timezone above. Days: 1 is Monday, 7 is Sunday.
+        'days' => array_map('intval', array_filter(explode(',', (string) env('BOTS_TASK_DAYS', '1,2,3,4,5')))),
+        'from' => env('BOTS_TASK_FROM', '09:00'),
+        'to' => env('BOTS_TASK_TO', '17:00'),
     ],
 
     'scheduler' => [
