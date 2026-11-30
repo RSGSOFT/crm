@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: a20afdc -->
+<!-- last-recorded-commit: 1d562ee -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -672,3 +672,32 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 ### Open items / next steps (late night)
 - The owner must pull on the server and run `php artisan migrate --force`, then `php artisan optimize`. Migrations `000010`, `000011`, `000012` should run. **Done the same night:** the owner pushed `a20afdc` after signing in to GitHub again and reported "migrated ok"; the server schema now matches the code.
 - Real checks through the bot (Telegram, Claude, NeuronAI) wait for the owner's word "test".
+
+## 2026-11-28 (continued)
+
+### Done (employee cards)
+- Employee cards, evening AI note and the Head of service role (stage: CRM direction C1 and later, outside the stage 0-4 plan), committed on 2026-11-30 as `1d562ee` (see below).
+- Role `WorkspaceRole::Head`. Screens `/panel/employees` and `/panel/employees/{contact}` (`App\Livewire\Panel\Employees`). An employee is a contact with `kind = staff`. Admin writes the description (`profiles.brief`); the AI note is stored in `profiles.portrait` with `portrait_at` and `portrait_message_id`.
+- `App\Crm\EmployeeNotes` and scheduler task `crm:employee-notes` (Claude Haiku, tool `write_employee_note`). The note holds facts with dates, no scores. It is written at 20:00 from the employee's conversations, reading the existing text and updating it.
+- Migration `2026_11_28_000013`: `contacts.user_id`, `profiles.portrait_at`, `profiles.portrait_message_id`. In `phpunit.xml` working hours are 24/7.
+
+### Decisions
+- Owner's answers in a dialog: the Head manages the Service menu only; the AI note is read by Admin, CEO and Head; CRM access is given on the employee card.
+- Owner's standing rule: the developer must argue with every idea with real reasons and remind about earlier decisions, because the owner changes ideas and forgets what was done.
+- The executor's objections are recorded in `docs/PRODUCT.md`, section 4g: chats do not show calls and visits; daily rewriting loses history; overlap with HRD ranking; the AI writes directly, unlike "Claude proposes, Admin accepts"; telling employees; Head versus the Manager mark for tasks. Open questions 33 and 34.
+- Owner asked whether audio transcription works. Answer: deployed, never verified with a real Telegram voice message.
+
+## 2026-11-30
+
+### Done
+- Contact type "Our management" (`ContactKind::Management`), for our own chat groups; `ContactKind::ours()`; `Contact::isStaff()` is true for staff and management; `Contact::isManagement()`. Management counts as ours in all chat and ticket rules, like an employee. It appears on the Employees screen with a badge; only Admin writes its description; no evening AI note. No schema change.
+- Employees work (above) committed and pushed as `1d562ee` "Employees: cards, evening AI note, Head of service role; contact type Our management". 284 tests pass (SQLite).
+
+### Decisions
+- Owner asked where a contact can be marked as CEO or owner of a company; there was no such place. Owner declined a three-question dialog; the executor chose defaults.
+- Owner asked to transcribe videos too: already built on 2026-11-28 (`3c77360`); owner reminded. Limit 120 seconds; never checked with a real video.
+
+### Open items / next steps
+- Open question 36 in `docs/PRODUCT.md`: a "Position" field for contacts of clients (owner, director, accountant). Not built.
+- Server still needs: `git pull`, `php artisan migrate --force`, `php artisan optimize`.
+- Not verified: screens in a browser by the developer (Chrome extension not connected; the owner opened the page in their own browser); the AI note with real Claude.

@@ -22,6 +22,7 @@ use App\Models\Bot;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final class TelegramChannel implements Channel
@@ -151,6 +152,19 @@ final class TelegramChannel implements Channel
     public function forward(Bot $bot, string $fromChatId, string $messageId, string $toChatId): void
     {
         $this->call($bot->token, 'forwardMessage', ['chat_id' => $toChatId, 'from_chat_id' => $fromChatId, 'message_id' => (int) $messageId]);
+    }
+
+    public function delete(Bot $bot, string $chatId, string $messageId): bool
+    {
+        try {
+            $this->call($bot->token, 'deleteMessage', ['chat_id' => $chatId, 'message_id' => (int) $messageId]);
+
+            return true;
+        } catch (Throwable $exception) {
+            Log::info('Telegram did not delete a message', ['chat' => $chatId, 'error' => $exception->getMessage()]);
+
+            return false;
+        }
     }
 
     public function sendTyping(Bot $bot, string $chatId): void

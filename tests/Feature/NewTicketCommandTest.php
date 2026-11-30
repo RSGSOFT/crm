@@ -13,6 +13,8 @@ use App\Models\Conversation;
 use App\Models\ConversationCase;
 use App\Models\Message;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Tests\Support\FakesBotProviders;
 use Tests\TestCase;
 
@@ -79,6 +81,12 @@ class NewTicketCommandTest extends TestCase
         $this->assertCount(2, $told, 'The chat is told the number and the title of each ticket.');
         $this->assertStringContainsString('«Tarozi yonmayapti»', $told[0]);
         $this->assertStringContainsString('«Skaner kerak»', $told[1]);
+
+        // The command is removed from the chat once its tickets exist.
+        $deleted = Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'deleteMessage'))->map(fn (array $pair): array => $pair[0]->data())->values();
+        $this->assertCount(1, $deleted);
+        $this->assertSame('-500', (string) $deleted[0]['chat_id']);
+        $this->assertSame((int) $command->external_message_id, $deleted[0]['message_id']);
     }
 
     public function test_as_a_reply_it_starts_from_that_message_and_the_bot_name_may_follow_the_command(): void
@@ -138,5 +146,6 @@ class NewTicketCommandTest extends TestCase
         $this->assertSame(0, ConversationCase::count());
         $this->assertSame([], $this->claudeRequests());
         $this->assertStringContainsString('/newticket', collect($this->telegramTexts())->last());
+        $this->assertCount(0, Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'deleteMessage')), 'A command that made nothing stays, with the hint under it.');
     }
 }

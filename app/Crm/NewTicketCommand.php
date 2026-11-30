@@ -28,6 +28,9 @@ use Illuminate\Support\Str;
  *
  * Sent as a reply, it starts from the message replied to. Sent on its own,
  * it takes what was written since the last ticket point of the chat.
+ *
+ * Once the tickets are made the command is removed from the chat; when nothing
+ * was made it stays, with the bot's hint under it.
  */
 final class NewTicketCommand
 {
@@ -98,6 +101,11 @@ final class NewTicketCommand
 
         foreach ($created as $ticket) {
             $this->announcer->created($ticket);
+        }
+
+        // The chat keeps the announcements, not the command. It stays in the CRM as a record of who asked.
+        if (filled($command->external_message_id)) {
+            $this->channels->for($bot)->delete($bot, (string) $chat->external_chat_id, (string) $command->external_message_id);
         }
 
         return count($created);

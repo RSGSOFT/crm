@@ -47,6 +47,13 @@ interface Channel
     public function forward(Bot $bot, string $fromChatId, string $messageId, string $toChatId): void;
 
     /**
+     * Removes a message from a chat. Best effort: must not throw.
+     * False when the channel refused (in a Telegram group the bot must be an administrator
+     * allowed to delete messages, and the message must be younger than 48 hours).
+     */
+    public function delete(Bot $bot, string $chatId, string $messageId): bool;
+
+    /**
      * Best effort: must not throw.
      */
     public function sendTyping(Bot $bot, string $chatId): void;
