@@ -279,15 +279,36 @@ return [
         // A request that is not clear yet: the bot greets, says it is the RSG bot, and asks the client one short question.
         // Never when one of our employees already wrote; at most clarify_max questions, then the ticket is made with what is known.
         'clarify' => (bool) env('BOTS_TICKET_CLARIFY', true),
-        'clarify_max' => 2,
+        'clarify_max' => 3,
         // The bot introduces itself again only when it wrote nothing in the chat for this many hours.
         'intro_hours' => 12,
         // A voice, video or picture still being turned into text holds the sorting, at most this long.
         'media_wait_minutes' => 10,
+        // A ticket the bot closed on the client's thanks can be opened again with "Not solved" for this many days.
+        'reopen_days' => 3,
         // When the model keeps failing, messages waiting longer than this are filed by the simple rule.
         'sort_fallback_minutes' => (int) env('BOTS_TICKET_SORT_FALLBACK_MINUTES', 10),
         // Older messages without a ticket are left as they are.
         'sort_max_age_hours' => 24,
+    ],
+
+    // The AI's own solution of each ticket (written when it opens) and its report (written when it closes):
+    // what was done, whether the AI's solution matched, what knowledge was missing. App\Crm\TicketReporter.
+    'reports' => [
+        'enabled' => (bool) env('BOTS_TICKET_REPORTS', true),
+        'model' => env('BOTS_TICKET_REPORT_MODEL', 'claude-haiku-5-5'),
+        'timeout' => (int) env('BOTS_TICKET_REPORT_TIMEOUT', 25),
+        'max_tokens' => 2048,
+        // Seconds one run of the scheduler task may take.
+        'run_seconds' => 40,
+        // Only tickets opened in the last hours get a solution: switching the reports on does not reach back into old tickets.
+        'max_age_hours' => 48,
+        // Knowledge passages given to the model with the ticket.
+        'knowledge_hits' => 5,
+        'tries' => 3,
+        // Owner, 2026-12-01: for the first month only an admin sees the AI's solution and report, so operators
+        // do not copy it and the report shows honestly whether the AI was right on its own.
+        'show_to_operators' => (bool) env('BOTS_TICKET_REPORTS_TO_OPERATORS', false),
     ],
 
     'voice' => [

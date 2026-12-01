@@ -4,6 +4,7 @@ use App\Crm\EmployeeNotes;
 use App\Crm\SolvedQuestion;
 use App\Crm\TaskBoard;
 use App\Crm\TaskFinder;
+use App\Crm\TicketReporter;
 use App\Crm\TicketSorter;
 use App\Crm\TicketTracker;
 use App\Evals\EvalRunner;
@@ -67,6 +68,13 @@ Schedule::call(fn () => TaskMonitor::run('crm:ask-if-solved', function (): void 
 Schedule::call(fn () => TaskMonitor::run('crm:close-silent-tickets', function (): void {
     app(TicketTracker::class)->closeSilent();
 }))->everyTenMinutes()->name('crm:close-silent-tickets')->withoutOverlapping(5);
+
+/*
+| The AI's own solution of each new ticket, and its report once the ticket is closed.
+*/
+Schedule::call(fn () => TaskMonitor::run('crm:ticket-reports', function (): void {
+    app(TicketReporter::class)->writeDue();
+}))->everyMinute()->name('crm:ticket-reports')->withoutOverlapping(5);
 
 /*
 | The accounting group: requests to the accountant become tasks, and open tasks are repeated

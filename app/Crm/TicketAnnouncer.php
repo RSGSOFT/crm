@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crm;
 
 use App\Channels\ChannelManager;
+use App\Channels\Data\OutgoingButton;
 use App\Channels\Data\OutgoingMessage;
 use App\Channels\Exceptions\ChannelException;
 use App\Enums\MessageRole;
@@ -14,7 +15,7 @@ use App\Models\Message;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Tells the client's chat that a ticket was created: its number and its title.
+ * Tells the client's chat that a ticket was created (its number and its title) or completed.
  */
 final class TicketAnnouncer
 {
@@ -34,8 +35,7 @@ final class TicketAnnouncer
             return false;
         }
 
-        $code = strtolower(substr((string) $ticket->openedBy?->language_code, 0, 2));
-        $locale = in_array($code, ['uz', 'ru', 'en'], true) ? $code : (string) config('app.locale');
+        $locale = $this->locale($ticket);
         $text = __('Ticket #:id is created: «:title»', ['id' => $ticket->id, 'title' => (string) $ticket->topic], $locale);
 
         // Made at night or on a day off: say the exact day and hour we take it, never "tomorrow".
@@ -79,5 +79,67 @@ final class TicketAnnouncer
         ]);
 
         return true;
+    }
+
+    /**
+     * Tells the chat that a ticket is completed: its number, title, when it was opened and closed,
+     * and a button for the client to say it is not solved after all.
+     *
+     * @return bool whether the chat was told
+     */
+    public function closed(ConversationCase $ticket): bool
+    {
+        $ticket->loadMissing(['bot', 'conversation', 'openedBy']);
+
+        $bot = $ticket->bot;
+        $conversation = $ticket->conversation;
+
+        if ($bot === null || $conversation === null || ! $bot->is_active || $conversation->isSandbox() || ! $conversation->isClientChat()) {
+            return false;
+        }
+
+        $locale = $this->locale($ticket);
+        $zone = (string) config('bots.timezone');
+        $text = __('Ticket #:id «:title» is completed. Opened :opened, closed :closed.', [
+            'id' => $ticket->id,
+            'title' => (string) $ticket->topic,
+            'opened' => $ticket->started_at?->timezone($zone)->format('d.m.Y H:i') ?? '—',
+            'closed' => $ticket->ended_at?->timezone($zone)->format('d.m.Y H:i') ?? '—',
+        ], $locale);
+
+        try {
+            $sent = $this->channels->for($bot)->send($bot, new OutgoingMessage(
+                chatId: $conversation->external_chat_id,
+                text: $text,
+                buttons: [new OutgoingButton(__('Not solved', [], $locale), SolvedQuestion::HANDLER.':'.$ticket->id.':'.SolvedQuestion::REOPEN)],
+            ));
+        } catch (ChannelException $exception) {
+            Log::warning('Could not tell the chat that a ticket is completed', ['ticket' => $ticket->id, 'error' => $exception->getMessage()]);
+
+            return false;
+        }
+
+        Message::create([
+            'workspace_id' => $ticket->workspace_id,
+            'bot_id' => $ticket->bot_id,
+            'conversation_id' => $ticket->conversation_id,
+            'case_id' => $ticket->id,
+            'role' => MessageRole::Assistant,
+            'content' => Message::textContent($text),
+            'external_message_id' => $sent->externalMessageId,
+            'status' => MessageStatus::Sent,
+        ]);
+
+        return true;
+    }
+
+    /**
+     * The Telegram language of the person who opened the ticket when we have its wording, otherwise the default.
+     */
+    private function locale(ConversationCase $ticket): string
+    {
+        $code = strtolower(substr((string) $ticket->openedBy?->language_code, 0, 2));
+
+        return in_array($code, ['uz', 'ru', 'en'], true) ? $code : (string) config('app.locale');
     }
 }

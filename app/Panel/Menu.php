@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Panel;
 
 use App\Enums\CaseStatus;
+use App\Livewire\Panel\Tickets\Reports as TicketReports;
 use App\Models\ConversationCase;
 use App\Models\Task;
 use App\Models\User;
@@ -30,6 +31,11 @@ final class Menu
                 self::item(__('Products'), 'panel.products.index', 'cube'),
             ],
         ]];
+
+        // The AI's reports of tickets: admins only for the first month (bots.reports.show_to_operators).
+        if (TicketReports::workspaces() !== []) {
+            $groups[0]['items'][] = self::item(__('AI ticket reports'), 'panel.ticket-reports.index', 'sparkles');
+        }
 
         if ($user->seesStaffScreens()) {
             // Our own groups and our employees, and what the AI is told about them: not daily work of an operator.
@@ -57,6 +63,7 @@ final class Menu
                 'label' => __('Settings'),
                 'items' => [
                     self::item(__('Our company'), 'panel.settings.company', 'building-office-2'),
+                    self::item(__('Request categories'), 'panel.settings.categories', 'tag'),
                     self::item(__('Voice and video'), 'panel.settings.recordings', 'microphone'),
                     self::item(__('Telegram webhook'), 'panel.settings.webhook', 'signal'),
                     self::item(__('Background tasks'), 'panel.settings.tasks', 'clock'),

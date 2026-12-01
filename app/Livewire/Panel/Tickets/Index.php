@@ -49,7 +49,7 @@ class Index extends Component
     public function render(): View
     {
         $tickets = WorkspaceScope::apply(ConversationCase::query())
-            ->with(['conversation.contact', 'conversation.tags', 'company', 'assignee'])
+            ->with(['conversation.contact', 'conversation.tags', 'company', 'assignee', 'category'])
             ->when(ctype_digit($this->tag), fn (Builder $query) => $query->whereHas('conversation.tags', fn (Builder $tags) => $tags->whereKey((int) $this->tag)))
             ->when(CaseStatus::tryFrom($this->status) !== null, fn (Builder $query) => $query->where('status', $this->status))
             ->when(ctype_digit($this->company), fn (Builder $query) => $query->where('company_id', (int) $this->company))

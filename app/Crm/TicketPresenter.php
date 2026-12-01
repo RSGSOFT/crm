@@ -51,11 +51,22 @@ final class TicketPresenter
             : __(':hours h :minutes min', ['hours' => intdiv($minutes, 60), 'minutes' => $minutes % 60]);
     }
 
+    /**
+     * Who sees the AI's own solution and report of a ticket: an admin always; everyone else only once
+     * bots.reports.show_to_operators is switched on (owner, 2026-12-01: hidden for the first month).
+     */
+    public static function seesAiReport(?int $workspaceId): bool
+    {
+        return WorkspaceScope::canTeach($workspaceId)
+            || ((bool) config('bots.reports.show_to_operators') && WorkspaceScope::canSee($workspaceId));
+    }
+
     public static function closedHow(ConversationCase $ticket): string
     {
         return match ($ticket->closed_reason) {
             SolvedQuestion::CLOSED_BY_CLIENT => __('By the client: they pressed "Yes, solved"'),
             TicketTracker::CLOSED_BY_SILENCE => __('By itself, after a long silence'),
+            TicketTracker::CLOSED_BY_THANKS => __('By the bot: the client wrote that it is solved'),
             default => $ticket->closedBy === null ? __('By hand') : __('By hand: :name', ['name' => $ticket->closedBy->name]),
         };
     }

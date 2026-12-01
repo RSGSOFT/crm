@@ -64,8 +64,8 @@
                 <x-ui.table.td>{{ $ticket->company?->name ?? __('not linked') }}</x-ui.table.td>
                 <x-ui.table.td>
                     <x-ui.badge :color="\App\Crm\TicketPresenter::statusColor($ticket->status)">{{ $ticket->status->label() }}</x-ui.badge>
-                    @if ($ticket->kind)
-                        <div class="mt-1 text-xs text-muted">{{ $ticket->kind->label() }}</div>
+                    @if ($ticket->kind || $ticket->category)
+                        <div class="mt-1 text-xs text-muted">{{ collect([$ticket->kind?->label(), $ticket->category?->name])->filter()->implode(' · ') }}</div>
                     @endif
                 </x-ui.table.td>
                 <x-ui.table.td>{{ $ticket->assignee?->displayName() ?? __('nobody yet') }}</x-ui.table.td>

@@ -33,6 +33,9 @@ final class TicketTracker
 
     public const CLOSED_BY_SILENCE = 'silence';
 
+    /** The client wrote that it is solved ("rahmat, ishladi"); the sorting agent saw it. */
+    public const CLOSED_BY_THANKS = 'thanks';
+
     public const TITLE_LENGTH = 255;
 
     public const DESCRIPTION_LENGTH = 5000;
@@ -232,7 +235,7 @@ final class TicketTracker
      *
      * @throws TicketNeedsClientMessage
      */
-    public function openFrom(Conversation $conversation, Collection $messages, string $title, ?string $description = null, ?TicketKind $kind = null): ConversationCase
+    public function openFrom(Conversation $conversation, Collection $messages, string $title, ?string $description = null, ?TicketKind $kind = null, ?int $categoryId = null): ConversationCase
     {
         $messages = $messages->where('conversation_id', $conversation->id)->sortBy('id')->values();
         $isOurs = fn (Message $message): bool => $message->role === MessageRole::Assistant || (bool) $message->contact?->isStaff();
@@ -247,7 +250,7 @@ final class TicketTracker
         $answers = $messages->filter(fn (Message $message): bool => $message->id > $first->id && $isOurs($message));
         $staffAnswer = $answers->first(fn (Message $message): bool => $message->role !== MessageRole::Assistant);
 
-        return DB::transaction(function () use ($conversation, $messages, $first, $answers, $staffAnswer, $title, $description, $kind): ConversationCase {
+        return DB::transaction(function () use ($conversation, $messages, $first, $answers, $staffAnswer, $title, $description, $kind, $categoryId): ConversationCase {
             $ticket = ConversationCase::create([
                 'workspace_id' => $conversation->workspace_id,
                 'bot_id' => $conversation->bot_id,
@@ -258,6 +261,7 @@ final class TicketTracker
                 'assigned_contact_id' => $this->ownerAmong($answers),
                 'status' => CaseStatus::Open,
                 'kind' => $kind,
+                'category_id' => $categoryId,
                 'topic' => mb_substr($title, 0, self::TITLE_LENGTH),
                 'summary' => filled($description) ? mb_substr((string) $description, 0, self::DESCRIPTION_LENGTH) : null,
                 'started_at' => $first->created_at ?? now(),
@@ -321,12 +325,64 @@ final class TicketTracker
             return;
         }
 
+        // Closed by itself (thanks, the client's button, silence): the ticket is owned by whoever of ours did the most in it.
+        // Closed by a person: whoever they assigned stays.
+        $owner = $by === null ? $this->mostActive($ticket) : null;
+
         $ticket->update([
             'status' => $status,
             'closed_reason' => $reason,
             'closed_by_user_id' => $by?->id,
             'ended_at' => now(),
+        ] + ($owner === null ? [] : ['assigned_contact_id' => $owner]));
+    }
+
+    /**
+     * Opens a closed ticket again: the client said it is not solved after all.
+     */
+    public function reopen(ConversationCase $ticket): void
+    {
+        if ($ticket->isOpen()) {
+            return;
+        }
+
+        $ticket->update([
+            'status' => CaseStatus::Open,
+            'closed_reason' => null,
+            'closed_by_user_id' => null,
+            'ended_at' => null,
+            'last_message_at' => now(),
         ]);
+    }
+
+    /**
+     * The employee of ours whose role takes tickets and who wrote the most messages in the ticket;
+     * on a tie the one who wrote first. Null when none of them wrote.
+     */
+    public function mostActive(ConversationCase $ticket): ?int
+    {
+        $counts = [];
+
+        $ticket->messages()
+            ->where('role', MessageRole::User)
+            ->whereNotNull('contact_id')
+            ->with('contact')
+            ->orderBy('id')
+            ->get()
+            ->each(function (Message $message) use (&$counts): void {
+                if ($message->contact?->takesTickets()) {
+                    $counts[$message->contact_id] = ($counts[$message->contact_id] ?? 0) + 1;
+                }
+            });
+
+        if ($counts === []) {
+            return null;
+        }
+
+        // arsort keeps the order of equal counts, so the first to write wins a tie.
+        arsort($counts);
+
+        return (int) array_key_first($counts);
     }
 
     /**

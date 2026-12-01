@@ -10,6 +10,7 @@ use App\Enums\TicketKind;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /**
@@ -73,6 +74,11 @@ class ConversationCase extends Model
         return $this->belongsTo(Contact::class, 'assigned_contact_id');
     }
 
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(TicketCategory::class, 'category_id');
+    }
+
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by_user_id');
@@ -99,5 +105,13 @@ class ConversationCase extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class, 'case_id');
+    }
+
+    /**
+     * The AI's own solution of the ticket and, once closed, its report.
+     */
+    public function report(): HasOne
+    {
+        return $this->hasOne(TicketReport::class, 'case_id');
     }
 }

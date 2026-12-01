@@ -9,12 +9,15 @@ use App\Enums\ChatPurpose;
 use App\Enums\ContactKind;
 use App\Enums\TicketKind;
 use App\Livewire\Panel\Chats\Index as ChatIndex;
+use App\Livewire\Panel\Settings\Categories;
+use App\Livewire\Panel\Settings\CategoryForm;
 use App\Models\Bot;
 use App\Models\Company;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationCase;
 use App\Models\Message;
+use App\Models\TicketCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -199,6 +202,74 @@ class BotInClientGroupsTest extends TestCase
         $this->travel(6)->minutes();
         $this->assertSame(0, app(TicketSorter::class)->sortWaiting());
         $this->assertCount(1, $this->claudeRequests());
+    }
+
+    public function test_the_ai_gets_the_categories_and_the_local_time_and_the_ticket_gets_its_category(): void
+    {
+        $scanners = TicketCategory::create([
+            'workspace_id' => $this->bot->workspace_id, 'name' => 'Barcode scanners', 'kind' => 'order',
+            'recognise' => 'The client wants to buy a barcode scanner.', 'clarify' => "- brand: Newland, Mindeo or RSG\n- quantity",
+        ]);
+        TicketCategory::create(['workspace_id' => $this->bot->workspace_id, 'name' => 'Old', 'is_active' => false, 'clarify' => 'switched off']);
+        $this->fakeProviders([
+            $this->claudeToolUse('sort_messages', ['tickets' => [
+                ['title' => 'Newland skaner, 3 ta', 'description' => 'Uchta Newland skaner.', 'messages' => [1], 'category' => $scanners->id],
+            ]]),
+            $this->claudeToolUse('sort_messages', ['tickets' => [
+                ['kind' => 'problem', 'title' => 'Boshqa', 'description' => 'Boshqa.', 'messages' => [1], 'category' => 99999],
+            ]]),
+        ]);
+
+        $this->travelTo(now()->setTimezone((string) config('bots.timezone'))->setTime(8, 50));
+        $this->postUpdate($this->bot, $this->telegramUpdate('3 ta Newland skaner kerak', 1, self::GROUP));
+        $this->travel(6)->minutes();
+        $this->assertSame(1, app(TicketSorter::class)->sortWaiting());
+
+        $material = $this->claudeRequests()[0]['messages'][0]['content'];
+        $this->assertStringContainsString('<category id="'.$scanners->id.'" kind="order" name="Barcode scanners">', $material);
+        $this->assertStringContainsString('Newland, Mindeo or RSG', $material);
+        $this->assertStringNotContainsString('switched off', $material, 'A switched-off category is not shown to the AI.');
+        $this->assertMatchesRegularExpression('/<local_time>\d{4}-\d{2}-\d{2} 08:56, \w+day<\/local_time>/', $material, 'Local time, for the greeting of the time of day.');
+
+        $ticket = ConversationCase::sole();
+        $this->assertSame($scanners->id, $ticket->category_id);
+        $this->assertSame(TicketKind::Order, $ticket->kind, 'The kind comes from the category when the model leaves it out.');
+
+        $this->postUpdate($this->bot, $this->telegramUpdate('Yana bir narsa', 2, self::GROUP));
+        $this->travel(6)->minutes();
+        app(TicketSorter::class)->sortWaiting();
+        $this->assertNull(ConversationCase::where('topic', 'Boshqa')->sole()->category_id, 'An unknown category id is dropped.');
+    }
+
+    public function test_an_admin_keeps_the_list_of_categories_and_an_operator_cannot(): void
+    {
+        $operator = User::factory()->create();
+        $operator->workspaces()->attach($this->bot->workspace_id, ['role' => 'operator']);
+        $this->actingAs($operator);
+        $this->get(route('panel.settings.categories'))->assertForbidden();
+
+        $admin = User::factory()->create();
+        $admin->workspaces()->attach($this->bot->workspace_id, ['role' => 'admin']);
+        $this->actingAs($admin);
+
+        Livewire::test(CategoryForm::class)
+            ->set('name', 'Printers')
+            ->set('kind', 'order')
+            ->set('recognise', 'The client wants a printer.')
+            ->set('clarify', "- width\n- quantity")
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('panel.settings.categories'));
+
+        $category = TicketCategory::sole();
+        $this->assertSame(TicketKind::Order, $category->kind);
+
+        Livewire::test(CategoryForm::class)->set('name', 'Printers')->call('save')->assertHasErrors('name');
+
+        Livewire::test(Categories::class)->assertSee('Printers')->call('toggle', $category->id);
+        $this->assertFalse($category->fresh()->is_active);
+
+        $this->get(route('panel.settings.categories.edit', ['category' => $category->id]))->assertOk()->assertSee('What the bot asks the client');
     }
 
     /**

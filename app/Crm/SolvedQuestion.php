@@ -34,6 +34,9 @@ final class SolvedQuestion
 
     public const CLOSED_BY_CLIENT = 'client';
 
+    /** The button under "Ticket #N is completed": the client says it is not solved after all. */
+    public const REOPEN = 'reopen';
+
     public function __construct(
         private readonly ChannelManager $channels,
         private readonly TicketTracker $tickets,
@@ -141,7 +144,7 @@ final class SolvedQuestion
 
         $ticket = ConversationCase::where('bot_id', $bot->id)->with(['conversation', 'openedBy'])->find((int) $ticketId);
 
-        if ($ticket === null || $ticket->conversation?->external_chat_id !== $action->chatId || ! in_array($choice, ['yes', 'no'], true)) {
+        if ($ticket === null || $ticket->conversation?->external_chat_id !== $action->chatId || ! in_array($choice, ['yes', 'no', self::REOPEN], true)) {
             return null;
         }
 
@@ -153,11 +156,15 @@ final class SolvedQuestion
             return new ActionReply(__('Only the client can answer this.', [], $locale));
         }
 
+        $topic = ['topic' => (string) $ticket->topic];
+
+        if ($choice === self::REOPEN) {
+            return $this->reopen($bot, $ticket, $locale);
+        }
+
         if (! $ticket->isOpen()) {
             return new ActionReply(__('This question is already closed.', [], $locale));
         }
-
-        $topic = ['topic' => (string) $ticket->topic];
 
         if ($choice === 'yes') {
             $ticket->update(['client_verdict' => self::SOLVED]);
@@ -170,6 +177,32 @@ final class SolvedQuestion
         $this->tellOperators($bot, $ticket);
 
         return new ActionReply(__('Understood.', [], $locale), __('Understood. We have told our specialists that «:topic» is not solved yet.', $topic, $locale));
+    }
+
+    /**
+     * "Not solved" under the notice that a ticket is completed: the ticket opens again and the operators are told.
+     * Only a ticket the bot closed on the client's thanks, and only for a few days.
+     */
+    private function reopen(Bot $bot, ConversationCase $ticket, string $locale): ActionReply
+    {
+        if ($ticket->isOpen()) {
+            return new ActionReply(__('This ticket is already open.', [], $locale));
+        }
+
+        if ($ticket->closed_reason !== TicketTracker::CLOSED_BY_THANKS
+            || $ticket->ended_at === null
+            || $ticket->ended_at->lt(now()->subDays((int) config('bots.cases.reopen_days')))) {
+            return new ActionReply(__('This ticket cannot be opened again. Please write your question in the chat.', [], $locale));
+        }
+
+        $this->tickets->reopen($ticket);
+        $ticket->update(['client_verdict' => self::NOT_SOLVED]);
+        $this->tellOperators($bot, $ticket);
+
+        return new ActionReply(
+            __('Understood.', [], $locale),
+            __('Ticket #:id «:topic» is open again. We have told our specialists.', ['id' => $ticket->id, 'topic' => (string) $ticket->topic], $locale),
+        );
     }
 
     private function tellOperators(Bot $bot, ConversationCase $ticket): void

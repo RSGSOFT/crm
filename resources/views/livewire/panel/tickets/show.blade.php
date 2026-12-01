@@ -10,6 +10,9 @@
             @if ($ticket->kind)
                 <x-ui.badge color="accent">{{ $ticket->kind->label() }}</x-ui.badge>
             @endif
+            @if ($ticket->category)
+                <x-ui.badge color="info">{{ $ticket->category->name }}</x-ui.badge>
+            @endif
             <x-ui.badge :color="\App\Crm\TicketPresenter::statusColor($ticket->status)">{{ $ticket->status->label() }}</x-ui.badge>
         </x-slot:actions>
 
@@ -113,6 +116,58 @@
             </x-slot:footer>
         @endif
     </x-ui.card>
+
+    @if ($seesReport)
+        <x-ui.card :title="__('AI solution and report')">
+            <x-slot:actions>
+                @if ($report?->report_at)
+                    <x-ui.badge :color="\App\Models\TicketReport::verdictColor($report->verdict)">{{ \App\Models\TicketReport::verdictLabel($report->verdict) }}</x-ui.badge>
+                @endif
+            </x-slot:actions>
+
+            @if ($report?->solution_at === null)
+                <x-ui.empty>{{ $report?->error ? __('The AI could not write its solution yet: :error', ['error' => $report->error]) : __('The AI writes its solution within a few minutes after the ticket opens.') }}</x-ui.empty>
+            @else
+                <x-ui.details>
+                    <x-ui.details.item :label="__('What the AI proposed when the ticket opened')">
+                        <p class="whitespace-pre-wrap font-normal">{{ $report->solution }}</p>
+                        <div class="mt-1 text-xs font-normal text-muted">
+                            {{ $report->used_knowledge ? __('From the knowledge base') : __('The knowledge base had nothing on this') }} · {{ \App\Models\TicketReport::confidenceLabel($report->confidence) }}
+                        </div>
+                    </x-ui.details.item>
+
+                    @if ($report->report_at)
+                        <x-ui.details.item :label="__('How it was actually solved')">
+                            <p class="whitespace-pre-wrap font-normal">{{ $report->how_solved ?? '—' }}</p>
+                        </x-ui.details.item>
+
+                        @if (filled($report->missing_knowledge))
+                            <x-ui.details.item :label="__('Missing knowledge')">
+                                <p class="whitespace-pre-wrap font-normal">{{ $report->missing_knowledge }}</p>
+                            </x-ui.details.item>
+                        @endif
+
+                        @if (filled($report->knowledge_draft))
+                            <x-ui.details.item :label="__('Draft for the knowledge base')">
+                                <p class="whitespace-pre-wrap font-normal">{{ $report->knowledge_draft }}</p>
+                                <div class="mt-2 font-normal">
+                                    @if ($report->knowledge_document_id)
+                                        <x-ui.link href="{{ route('panel.knowledge.edit', ['document' => $report->knowledge_document_id]) }}">{{ __('Added to knowledge as a draft') }}</x-ui.link>
+                                    @elseif ($canTeach)
+                                        <x-ui.button size="sm" wire:click="addToKnowledge">{{ __('Add to knowledge as a draft') }}</x-ui.button>
+                                    @endif
+                                </div>
+                            </x-ui.details.item>
+                        @endif
+                    @elseif ($ticket->isOpen())
+                        <x-ui.details.item :label="__('Report')">
+                            <span class="font-normal text-muted">{{ __('The report is written after the ticket is closed.') }}</span>
+                        </x-ui.details.item>
+                    @endif
+                </x-ui.details>
+            @endif
+        </x-ui.card>
+    @endif
 
     <x-ui.card :title="$wholeChat ? __('Whole chat') : __('Messages of this ticket')" :padded="false">
         <x-slot:actions>

@@ -28,12 +28,15 @@ use App\Livewire\Panel\Positions\Index as PositionIndex;
 use App\Livewire\Panel\Products\Index as ProductIndex;
 use App\Livewire\Panel\Questions\Form as QuestionForm;
 use App\Livewire\Panel\Questions\Index as QuestionIndex;
+use App\Livewire\Panel\Settings\Categories;
+use App\Livewire\Panel\Settings\CategoryForm;
 use App\Livewire\Panel\Settings\OurCompany;
 use App\Livewire\Panel\Settings\Recordings;
 use App\Livewire\Panel\Settings\Tasks;
 use App\Livewire\Panel\Settings\Webhook;
 use App\Livewire\Panel\Tasks\Index as TaskIndex;
 use App\Livewire\Panel\Tickets\Index as TicketIndex;
+use App\Livewire\Panel\Tickets\Reports as TicketReports;
 use App\Livewire\Panel\Tickets\Show as TicketShow;
 use App\Models\ConversationCase;
 use Illuminate\Http\RedirectResponse;
@@ -100,7 +103,11 @@ Route::prefix('panel')->name('panel.')->middleware([SetLocale::class, DevAutoLog
         Route::get('/files', FileIndex::class)->name('files.index');
 
         Route::get('/tasks', TaskIndex::class)->name('tasks.index');
+        Route::get('/ticket-reports', TicketReports::class)->name('ticket-reports.index');
         Route::get('/settings/company', OurCompany::class)->name('settings.company');
+        Route::get('/settings/categories', Categories::class)->name('settings.categories');
+        Route::get('/settings/categories/create', CategoryForm::class)->name('settings.categories.create');
+        Route::get('/settings/categories/{category}/edit', CategoryForm::class)->whereNumber('category')->name('settings.categories.edit');
         Route::get('/settings/recordings', Recordings::class)->name('settings.recordings');
         Route::get('/settings/webhook', Webhook::class)->name('settings.webhook');
         Route::get('/settings/tasks', Tasks::class)->name('settings.tasks');

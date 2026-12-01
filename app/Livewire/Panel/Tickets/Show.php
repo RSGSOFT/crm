@@ -7,7 +7,9 @@ namespace App\Livewire\Panel\Tickets;
 use App\Crm\TicketPresenter;
 use App\Crm\TicketTracker;
 use App\Enums\CaseStatus;
+use App\Enums\KnowledgeKind;
 use App\Models\ConversationCase;
+use App\Models\KnowledgeDocument;
 use App\Models\Message;
 use App\Panel\WorkspaceScope;
 use Illuminate\Contracts\View\View;
@@ -76,6 +78,32 @@ class Show extends Component
         $this->notice = __('Ticket #:id is joined into this one.', ['id' => $other->id]);
     }
 
+    /**
+     * Turns the AI's knowledge draft of this ticket into a draft knowledge document of the kind "solution".
+     * The bot uses it only after an admin presses "Make live" on the Teach page.
+     */
+    public function addToKnowledge(): void
+    {
+        $ticket = $this->ticket();
+        $report = $ticket->report;
+
+        abort_unless(WorkspaceScope::canTeach($ticket->workspace_id), 403);
+        abort_if($report === null || blank($report->knowledge_draft) || $report->knowledge_document_id !== null || $ticket->bot_id === null, 403);
+
+        $document = KnowledgeDocument::create([
+            'workspace_id' => $ticket->workspace_id,
+            'bot_id' => $ticket->bot_id,
+            'kind' => KnowledgeKind::Solution,
+            'title' => mb_substr((string) ($ticket->topic ?? __('Ticket #:id', ['id' => $ticket->id])), 0, 255),
+            'content' => $report->knowledge_draft,
+            'source_type' => 'text',
+            'created_by' => WorkspaceScope::user()?->id,
+        ]);
+
+        $report->update(['knowledge_document_id' => $document->id]);
+        $this->notice = __('Saved as a draft. The bot uses it after "Make live" on its Teach page.');
+    }
+
     public function close(): void
     {
         $ticket = $this->ticket();
@@ -104,6 +132,9 @@ class Show extends Component
             'ticket' => $ticket,
             'messages' => $messages,
             'canWork' => WorkspaceScope::canWorkTickets($ticket->workspace_id),
+            'report' => TicketPresenter::seesAiReport($ticket->workspace_id) ? $ticket->report : null,
+            'seesReport' => TicketPresenter::seesAiReport($ticket->workspace_id),
+            'canTeach' => WorkspaceScope::canTeach($ticket->workspace_id),
             'employees' => TicketPresenter::assigneeOptions($ticket->workspace_id),
             'mergeable' => $this->mergeable($ticket),
             'timezone' => (string) config('bots.timezone'),
@@ -141,7 +172,7 @@ class Show extends Component
     private function ticket(): ConversationCase
     {
         return WorkspaceScope::apply(ConversationCase::query())
-            ->with(['conversation.contact', 'conversation.tags', 'company', 'location', 'assignee', 'openedBy', 'closedBy'])
+            ->with(['conversation.contact', 'conversation.tags', 'company', 'location', 'assignee', 'openedBy', 'closedBy', 'report', 'category'])
             ->findOrFail($this->ticketId);
     }
 }
