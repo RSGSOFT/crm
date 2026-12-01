@@ -7,6 +7,9 @@
 
     <x-ui.card :title="$ticket->topic ?? '—'">
         <x-slot:actions>
+            @if ($ticket->kind)
+                <x-ui.badge color="accent">{{ $ticket->kind->label() }}</x-ui.badge>
+            @endif
             <x-ui.badge :color="\App\Crm\TicketPresenter::statusColor($ticket->status)">{{ $ticket->status->label() }}</x-ui.badge>
         </x-slot:actions>
 

@@ -752,5 +752,13 @@
     "Accountant: not yet, :time": "Бухгалтер: ещё нет, :time",
     "No tasks here.": "Здесь задач нет.",
     "Done": "Сделано",
-    "All": "Все"
+    "All": "Все",
+    "Order": "Заказ",
+    "Bot in this group": "Бот в этой группе",
+    "Bot: as set for the client": "Бот: как у клиента",
+    "Bot: on": "Бот: включён",
+    "Bot: off": "Бот: выключен",
+    "Now: the bot makes tickets": "Сейчас: обращения создаёт бот",
+    "Now: tickets only by hand": "Сейчас: обращения только вручную",
+    "A manager will take it and answer you soon.": "Скоро менеджер возьмёт его в работу и ответит вам."
 }

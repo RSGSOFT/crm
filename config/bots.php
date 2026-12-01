@@ -274,7 +274,16 @@ return [
         // Seconds one run of the agent may take.
         'sort_seconds' => (int) env('BOTS_TICKET_SORT_SECONDS', 40),
         // A chat is sorted when its newest message is at least this old, so a burst of short messages is one call.
-        'sort_quiet_seconds' => (int) env('BOTS_TICKET_SORT_QUIET_SECONDS', 30),
+        // Owner, 2026-12-01: five minutes after the client's message the bot clarifies or makes the ticket.
+        'sort_quiet_seconds' => (int) env('BOTS_TICKET_SORT_QUIET_SECONDS', 300),
+        // A request that is not clear yet: the bot greets, says it is the RSG bot, and asks the client one short question.
+        // Never when one of our employees already wrote; at most clarify_max questions, then the ticket is made with what is known.
+        'clarify' => (bool) env('BOTS_TICKET_CLARIFY', true),
+        'clarify_max' => 2,
+        // The bot introduces itself again only when it wrote nothing in the chat for this many hours.
+        'intro_hours' => 12,
+        // A voice, video or picture still being turned into text holds the sorting, at most this long.
+        'media_wait_minutes' => 10,
         // When the model keeps failing, messages waiting longer than this are filed by the simple rule.
         'sort_fallback_minutes' => (int) env('BOTS_TICKET_SORT_FALLBACK_MINUTES', 10),
         // Older messages without a ticket are left as they are.

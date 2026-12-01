@@ -7,6 +7,7 @@ namespace App\Crm;
 use App\Crm\Exceptions\TicketNeedsClientMessage;
 use App\Enums\CaseStatus;
 use App\Enums\MessageRole;
+use App\Enums\TicketKind;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationCase;
@@ -231,7 +232,7 @@ final class TicketTracker
      *
      * @throws TicketNeedsClientMessage
      */
-    public function openFrom(Conversation $conversation, Collection $messages, string $title, ?string $description = null): ConversationCase
+    public function openFrom(Conversation $conversation, Collection $messages, string $title, ?string $description = null, ?TicketKind $kind = null): ConversationCase
     {
         $messages = $messages->where('conversation_id', $conversation->id)->sortBy('id')->values();
         $isOurs = fn (Message $message): bool => $message->role === MessageRole::Assistant || (bool) $message->contact?->isStaff();
@@ -246,7 +247,7 @@ final class TicketTracker
         $answers = $messages->filter(fn (Message $message): bool => $message->id > $first->id && $isOurs($message));
         $staffAnswer = $answers->first(fn (Message $message): bool => $message->role !== MessageRole::Assistant);
 
-        return DB::transaction(function () use ($conversation, $messages, $first, $answers, $staffAnswer, $title, $description): ConversationCase {
+        return DB::transaction(function () use ($conversation, $messages, $first, $answers, $staffAnswer, $title, $description, $kind): ConversationCase {
             $ticket = ConversationCase::create([
                 'workspace_id' => $conversation->workspace_id,
                 'bot_id' => $conversation->bot_id,
@@ -256,6 +257,7 @@ final class TicketTracker
                 'company_location_id' => $conversation->company_location_id,
                 'assigned_contact_id' => $this->ownerAmong($answers),
                 'status' => CaseStatus::Open,
+                'kind' => $kind,
                 'topic' => mb_substr($title, 0, self::TITLE_LENGTH),
                 'summary' => filled($description) ? mb_substr((string) $description, 0, self::DESCRIPTION_LENGTH) : null,
                 'started_at' => $first->created_at ?? now(),

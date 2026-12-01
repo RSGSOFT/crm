@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Crm\WorkingHours;
 use App\Enums\CaseStatus;
+use App\Enums\TicketKind;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -36,6 +37,7 @@ class ConversationCase extends Model
     {
         return [
             'status' => CaseStatus::class,
+            'kind' => TicketKind::class,
             'started_at' => 'datetime',
             'work_started_at' => 'datetime',
             'ended_at' => 'datetime',

@@ -752,5 +752,13 @@
     "Accountant: not yet, :time": "Buxgalter: hali yo'q, :time",
     "No tasks here.": "Bu yerda vazifalar yo'q.",
     "Done": "Bajarildi",
-    "All": "Hammasi"
+    "All": "Hammasi",
+    "Order": "Buyurtma",
+    "Bot in this group": "Bu guruhda bot",
+    "Bot: as set for the client": "Bot: mijoz sozlamasi bo‘yicha",
+    "Bot: on": "Bot: yoqilgan",
+    "Bot: off": "Bot: o‘chirilgan",
+    "Now: the bot makes tickets": "Hozir: murojaatlarni bot yaratadi",
+    "Now: tickets only by hand": "Hozir: murojaatlar faqat qo‘lda",
+    "A manager will take it and answer you soon.": "Tez orada menejer uni qabul qilib, sizga javob beradi."
 }

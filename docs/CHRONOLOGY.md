@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: bd41502 -->
+<!-- last-recorded-commit: 74f0d45 -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -739,3 +739,26 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
 - Server needs: `git pull`, `php artisan migrate --force` (migrations `2026_11_30_000001` and `000002`), `php artisan optimize`; then set a role for every employee who should receive tickets.
 - Open: question 36 (position of a client's contact), question 37 (Telegram link for passwords).
 - Not verified: screens in a browser by the developer; anything with real Telegram, NeuronAI or Claude.
+
+## 2026-11-30 (continued, night)
+
+### Done
+- Recording limits (`74f0d45`, pushed): Settings -> "Voice and video" (`/panel/settings/recordings`, admin only). Shortest and longest recording in seconds, separately for voice/audio and for video. New column `workspaces.settings` (json), migration `2026_11_30_000003`, class `App\Speech\VoiceLimits`, used by `VoiceListener`. Defaults unchanged (no lower limit, 120 s); panel ceiling 600 s.
+- Tasks for the accountant (`74f0d45`, same commit): `ChatPurpose::Accounting`; table `tasks` (model `Task`), `positions.does_accounting` (on for Accountant), three new `conversations` columns; migration `2026_11_30_000004`.
+  - `App\Crm\TaskFinder` (scheduler task `crm:find-tasks`): the model reads new messages of the accounting group and records requests to the accountant (tool `record_requests`). Any request to the accountant counts, not only agreements.
+  - `App\Crm\TaskBoard`: announcement with "Done" / "Not yet" buttons; one reminder list every 30 minutes, Monday-Friday 9:00-17:00, the previous list deleted (scheduler task `crm:remind-tasks`). Only a person whose role does accounting is heard on the buttons.
+  - Panel screen `/panel/tasks` (read only, everyone except operators).
+- 300 tests pass (SQLite).
+
+### Decisions
+- Owner asked for a "min max" limit for voice and video transcription in Settings. Executor read it as recording length in seconds (an assumption, told to the owner). Objections: longer recordings may not fit the 15 s / 20 s time budgets (not tested with NeuronAI); video over 20 MB cannot be fetched from Telegram; this is not a spending limit.
+- Owner described pipeline tasks for the accountant (send agreement, check power of attorney, check invoice, send waybill; data from Didox, API to be given) and asked only to brainstorm; nothing built. Executor's objections: signing likely needs E-IMZO on a person's computer; the CRM has no deal/order entity; scope widens beyond after-sales service; documents may originate in 1C. Recommendation: first watch-only (match Didox documents to clients by INN, remind), later editable pipelines.
+- Owner: in the accountant group employees mainly ask for agreements; the bot creates a local item for the accountant and reminds in working hours 9:00-17:00 Monday-Friday; only the accountant can answer done or not yet; remind every 30 minutes. Asked tasks or tickets, owner said "what you prefer". Executor chose tasks (tickets would spoil client response numbers).
+- Didox API docs (https://api-docs.didox.uz/ru/home): only two pages could be read (login, E-IMZO). Found: a partner token from the Didox account manager is required (header `Partner-Authorization`); separate test and production URLs; login by password exists (token lives 360 minutes; wrong passwords block the account); signing goes through the local E-IMZO program. Document sections not read: the site menu could not be loaded (Chrome extension not connected, a request to the menu endpoint was blocked by permissions).
+- The local dev server was stopped by Claude Code for low memory and not restarted.
+
+### Open items / next steps
+- Server needs: `git pull`, `php artisan migrate --force` (migrations `2026_11_30_000003` and `000004`), `php artisan optimize`; mark the accountant group as "Accounting group"; give the accountant the Accountant role.
+- Owner: connect the Chrome extension or send the Didox menu links; get the Didox partner token.
+- Not built: manual `/task` command, closing a task from the panel, deadlines, holidays, link to Didox.
+- Not verified: screens in a browser; anything with real Telegram, NeuronAI or Claude.

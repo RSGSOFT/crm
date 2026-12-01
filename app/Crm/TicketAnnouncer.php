@@ -23,7 +23,7 @@ final class TicketAnnouncer
     /**
      * @return bool whether the chat was told; a failed send never undoes the ticket
      */
-    public function created(ConversationCase $ticket): bool
+    public function created(ConversationCase $ticket, bool $byBot = false): bool
     {
         $ticket->loadMissing(['bot', 'conversation', 'openedBy']);
 
@@ -44,6 +44,11 @@ final class TicketAnnouncer
                 'date' => $ticket->work_started_at->timezone((string) config('bots.timezone'))->format('d.m.Y'),
                 'time' => $ticket->work_started_at->timezone((string) config('bots.timezone'))->format('H:i'),
             ], $locale);
+        }
+
+        // The bot made it and nobody of ours has answered yet: say that a person takes it, so the client knows the bot is not the end.
+        if ($byBot && $ticket->first_staff_reply_at === null && $ticket->assigned_contact_id === null) {
+            $text .= ' '.__('A manager will take it and answer you soon.', [], $locale);
         }
 
         // As a reply to the client's first message of the ticket, so the group sees what it is about.

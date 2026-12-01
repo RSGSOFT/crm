@@ -131,6 +131,18 @@
                     @if ($chat->location)
                         <div class="text-xs text-muted">{{ $chat->location->name }}</div>
                     @endif
+                    @if ($chat->purpose === \App\Enums\ChatPurpose::Client && $chat->isWithClient())
+                        @if ($canChange)
+                            <x-ui.select :block="false" size="sm" class="mt-2" wire:change="setTickets({{ $chat->id }}, $event.target.value)" aria-label="{{ __('Bot in this group') }}">
+                                <option value="client" @selected($chat->auto_tickets === null)>{{ __('Bot: as set for the client') }}</option>
+                                <option value="1" @selected($chat->auto_tickets === true)>{{ __('Bot: on') }}</option>
+                                <option value="0" @selected($chat->auto_tickets === false)>{{ __('Bot: off') }}</option>
+                            </x-ui.select>
+                        @endif
+                        <div @class(['mt-1 text-xs font-medium', 'text-success' => $chat->createsTicketsAutomatically(), 'text-muted' => ! $chat->createsTicketsAutomatically()])>
+                            {{ $chat->createsTicketsAutomatically() ? __('Now: the bot makes tickets') : __('Now: tickets only by hand') }}
+                        </div>
+                    @endif
                 </x-ui.table.td>
                 <x-ui.table.td>
                     @if ($canChange)

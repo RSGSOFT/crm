@@ -64,6 +64,9 @@
                 <x-ui.table.td>{{ $ticket->company?->name ?? __('not linked') }}</x-ui.table.td>
                 <x-ui.table.td>
                     <x-ui.badge :color="\App\Crm\TicketPresenter::statusColor($ticket->status)">{{ $ticket->status->label() }}</x-ui.badge>
+                    @if ($ticket->kind)
+                        <div class="mt-1 text-xs text-muted">{{ $ticket->kind->label() }}</div>
+                    @endif
                 </x-ui.table.td>
                 <x-ui.table.td>{{ $ticket->assignee?->displayName() ?? __('nobody yet') }}</x-ui.table.td>
                 <x-ui.table.td>{{ \App\Crm\TicketPresenter::workSpan($ticket->started_at, $ticket->first_reply_at) ?? __('no answer yet') }}</x-ui.table.td>

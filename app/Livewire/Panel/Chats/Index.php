@@ -97,6 +97,32 @@ class Index extends Component
     }
 
     /**
+     * The bot in one client chat (sorts it into tickets, asks the client, tells about new tickets):
+     * "client" (as set for the client), "1" (on) or "0" (off). Switched on, it starts from the next message:
+     * what was written before never turns into tickets by itself.
+     */
+    public function setTickets(int $chatId, string $value): void
+    {
+        $chat = $this->chat($chatId);
+        $wasOn = $chat->createsTicketsAutomatically();
+
+        $chat->auto_tickets = match ($value) {
+            '1' => true,
+            '0' => false,
+            default => null,
+        };
+
+        if (! $wasOn && $chat->createsTicketsAutomatically()) {
+            $chat->sorted_until_message_id = $chat->messages()->max('id');
+            $chat->clarifications_asked = 0;
+        }
+
+        $chat->save();
+
+        $this->notice = __('Saved');
+    }
+
+    /**
      * The setting every chat of a bot follows unless it has its own: "default", "1" or "0".
      */
     public function setBotVoice(int $botId, string $value): void

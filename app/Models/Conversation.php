@@ -31,6 +31,8 @@ class Conversation extends Model
             'source' => ConversationSource::class,
             'last_message_at' => 'datetime',
             'listen_voice' => 'boolean',
+            'auto_tickets' => 'boolean',
+            'clarifications_asked' => 'integer',
             'purpose' => ChatPurpose::class,
         ];
     }
@@ -111,6 +113,11 @@ class Conversation extends Model
      */
     public function createsTicketsAutomatically(): bool
     {
+        // Set for this group: on works in a group with no client yet too, never for a partner, supplier or distributor.
+        if ($this->auto_tickets !== null) {
+            return $this->auto_tickets && $this->isWithClient();
+        }
+
         return $this->company_id !== null
             && Company::whereKey($this->company_id)->where('auto_tickets', true)->where('type', CompanyType::Client)->exists();
     }
