@@ -815,5 +815,21 @@
     "What the bot asks the client": "Что бот спрашивает у клиента",
     "One point per line. The bot asks only what the client has not said yet, all in one message, and makes the ticket when everything is known. Give the choices, for example the brands, and rules the bot may tell, for example who pays for the taxi.": "По одному пункту в строке. Бот спрашивает только то, чего клиент ещё не сказал, одним сообщением, и создаёт обращение, когда всё известно. Укажите варианты, например бренды, и правила, которые бот может сообщить, например кто платит за такси.",
     "A category with this name already exists.": "Категория с таким названием уже есть.",
-    "Enter a whole number.": "Введите целое число."
+    "Enter a whole number.": "Введите целое число.",
+    "Hello, :name!": "Здравствуйте, :name!",
+    "Ticket #:id «:title» (:client) was closed :closed.": "Обращение #:id «:title» (:client) закрыто :closed.",
+    "no client": "без клиента",
+    "The chat does not show how it was solved. Please write how you solved it: what the problem was and what you did (a call, AnyDesk, a visit). Text or a voice message.": "В чате не видно, как его решили. Напишите, пожалуйста, как вы его решили: в чём была проблема и что вы сделали (звонок, AnyDesk, выезд). Текстом или голосовым.",
+    "the bot": "бота",
+    "The bot cannot ask :name how ticket #:id «:title» was solved: they have not opened the bot in Telegram.": "Бот не может спросить :name, как решено обращение #:id «:title»: сотрудник не открывал бота в Telegram.",
+    "Please ask them to open :link and press Start. The bot will then ask them.": "Попросите его открыть :link и нажать Start. После этого бот спросит сам.",
+    "Reminder: please write how ticket #:id «:title» was solved.": "Напоминание: напишите, пожалуйста, как решено обращение #:id «:title».",
+    "Thank you! The report of ticket #:id is saved.": "Спасибо! Отчёт по обращению #:id сохранён.",
+    "The employee has not opened the bot; the admin is asked to connect them": "Сотрудник не открывал бота; Admin попрошен подключить его",
+    "Waiting for the employee's answer in Telegram": "Ждём ответа сотрудника в Telegram",
+    "The employee told how it was solved": "Сотрудник рассказал, как решили",
+    "The employee did not answer": "Сотрудник не ответил",
+    "Nobody to ask: the ticket has no owner": "Некого спросить: у обращения нет владельца",
+    "Employee's report": "Отчёт сотрудника",
+    "Ask employees how tickets solved outside the chat were solved": "Спрашивать сотрудников, как решены обращения вне чата"
 }

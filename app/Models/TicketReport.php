@@ -27,6 +27,20 @@ class TicketReport extends Model
 
     public const array VERDICTS = [self::MATCHED, self::PARTLY, self::DIFFERENT, self::NO_KNOWLEDGE, self::NOT_IN_CHAT];
 
+    /** The ticket's owner has never opened the bot in private: the admin is asked to connect them. */
+    public const string STAFF_NOT_CONNECTED = 'not_connected';
+
+    /** The question is in the employee's private chat; the bot waits for the answer. */
+    public const string STAFF_ASKED = 'asked';
+
+    public const string STAFF_DONE = 'done';
+
+    /** Every reminder went unanswered. */
+    public const string STAFF_NO_ANSWER = 'no_answer';
+
+    /** Nobody to ask: the ticket has no owner among our people. */
+    public const string STAFF_SKIPPED = 'skipped';
+
     protected $guarded = [];
 
     protected function casts(): array
@@ -37,7 +51,33 @@ class TicketReport extends Model
             'solution_at' => 'datetime',
             'report_at' => 'datetime',
             'attempts' => 'integer',
+            'staff_asked_at' => 'datetime',
+            'staff_reminded_at' => 'datetime',
+            'staff_report_at' => 'datetime',
+            'admin_asked_at' => 'datetime',
+            'staff_reminders' => 'integer',
+            'staff_follow_ups' => 'integer',
         ];
+    }
+
+    /**
+     * The employee who is asked how the ticket was solved.
+     */
+    public function staffContact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'staff_contact_id');
+    }
+
+    public static function staffLabel(?string $status): string
+    {
+        return match ($status) {
+            self::STAFF_NOT_CONNECTED => __('The employee has not opened the bot; the admin is asked to connect them'),
+            self::STAFF_ASKED => __('Waiting for the employee\'s answer in Telegram'),
+            self::STAFF_DONE => __('The employee told how it was solved'),
+            self::STAFF_NO_ANSWER => __('The employee did not answer'),
+            self::STAFF_SKIPPED => __('Nobody to ask: the ticket has no owner'),
+            default => '',
+        };
     }
 
     public function ticket(): BelongsTo

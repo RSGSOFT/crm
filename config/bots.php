@@ -309,6 +309,27 @@ return [
         // Owner, 2026-12-01: for the first month only an admin sees the AI's solution and report, so operators
         // do not copy it and the report shows honestly whether the AI was right on its own.
         'show_to_operators' => (bool) env('BOTS_TICKET_REPORTS_TO_OPERATORS', false),
+
+        // Part C (owner, 2026-12-01): a ticket whose chat does not show how it was solved (a call, AnyDesk,
+        // a visit). The bot asks the ticket's owner in private Telegram, reminds, and writes the report from
+        // the answer; when the employee has never opened the bot, the admin is asked to connect them.
+        // App\Crm\StaffReports. Questions and reminders go only in working hours (bots.work).
+        'staff' => [
+            'enabled' => (bool) env('BOTS_STAFF_REPORTS', true),
+            // The employee may write in several messages: the report waits this long after the last one.
+            'quiet_seconds' => (int) env('BOTS_STAFF_REPORT_QUIET_SECONDS', 120),
+            // A recording or a picture is waited for at most this long before the report is written without it.
+            'media_wait_minutes' => 10,
+            'remind_minutes' => (int) env('BOTS_STAFF_REPORT_REMIND_MINUTES', 120),
+            // After this many reminders with no answer the bot stops asking (status no_answer).
+            'reminders' => 3,
+            // When the answer is too thin, the bot may ask this many more questions.
+            'follow_ups' => 1,
+            // The admin is asked to connect the same employee at most once in this many hours.
+            'connect_notice_hours' => 24,
+            // Only tickets closed in the last days are asked about.
+            'max_age_days' => 7,
+        ],
     ],
 
     'voice' => [

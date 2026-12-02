@@ -815,5 +815,21 @@
     "What the bot asks the client": "Bot mijozdan nimani so‘raydi",
     "One point per line. The bot asks only what the client has not said yet, all in one message, and makes the ticket when everything is known. Give the choices, for example the brands, and rules the bot may tell, for example who pays for the taxi.": "Har qatorda bitta band. Bot faqat mijoz hali aytmaganini bitta xabarda so‘raydi va hammasi ma’lum bo‘lganda murojaat yaratadi. Tanlovlarni yozing, masalan brendlar, va bot aytishi mumkin bo‘lgan qoidalarni, masalan taksi uchun kim to‘laydi.",
     "A category with this name already exists.": "Bunday nomli turkum allaqachon bor.",
-    "Enter a whole number.": "Butun son kiriting."
+    "Enter a whole number.": "Butun son kiriting.",
+    "Hello, :name!": "Assalomu alaykum, :name!",
+    "Ticket #:id «:title» (:client) was closed :closed.": "#:id «:title» murojaati (:client) :closed da yopildi.",
+    "no client": "mijoz yo'q",
+    "The chat does not show how it was solved. Please write how you solved it: what the problem was and what you did (a call, AnyDesk, a visit). Text or a voice message.": "Chatda qanday hal qilingani ko'rinmaydi. Iltimos, qanday hal qilganingizni yozing: muammo nima edi va nima qildingiz (qo'ng'iroq, AnyDesk, borib ko'rish). Matn yoki ovozli xabar.",
+    "the bot": "bot",
+    "The bot cannot ask :name how ticket #:id «:title» was solved: they have not opened the bot in Telegram.": "Bot :name dan #:id «:title» murojaati qanday hal qilinganini so'ray olmaydi: u Telegramda botni ochmagan.",
+    "Please ask them to open :link and press Start. The bot will then ask them.": "Iltimos, undan :link ni ochib Start tugmasini bosishini so'rang. Shundan keyin bot o'zi so'raydi.",
+    "Reminder: please write how ticket #:id «:title» was solved.": "Eslatma: iltimos, #:id «:title» murojaati qanday hal qilinganini yozing.",
+    "Thank you! The report of ticket #:id is saved.": "Rahmat! #:id murojaati bo'yicha hisobot saqlandi.",
+    "The employee has not opened the bot; the admin is asked to connect them": "Xodim botni ochmagan; Admindan uni ulash so'raldi",
+    "Waiting for the employee's answer in Telegram": "Xodimning Telegramdagi javobi kutilmoqda",
+    "The employee told how it was solved": "Xodim qanday hal qilinganini aytdi",
+    "The employee did not answer": "Xodim javob bermadi",
+    "Nobody to ask: the ticket has no owner": "So'raydigan odam yo'q: murojaatning egasi yo'q",
+    "Employee's report": "Xodim hisoboti",
+    "Ask employees how tickets solved outside the chat were solved": "Chatdan tashqarida hal qilingan murojaatlar haqida xodimlardan so'rash"
 }

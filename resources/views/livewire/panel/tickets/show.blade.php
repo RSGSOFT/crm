@@ -141,6 +141,17 @@
                             <p class="whitespace-pre-wrap font-normal">{{ $report->how_solved ?? '—' }}</p>
                         </x-ui.details.item>
 
+                        @if ($report->staff_status)
+                            <x-ui.details.item :label="__('Employee\'s report')">
+                                <div class="font-normal">
+                                    {{ \App\Models\TicketReport::staffLabel($report->staff_status) }}@if ($report->staffContact) · {{ $report->staffContact->displayName() }}@endif
+                                </div>
+                                @if (filled($report->staff_answer))
+                                    <p class="mt-1 whitespace-pre-wrap font-normal text-muted">{{ $report->staff_answer }}</p>
+                                @endif
+                            </x-ui.details.item>
+                        @endif
+
                         @if (filled($report->missing_knowledge))
                             <x-ui.details.item :label="__('Missing knowledge')">
                                 <p class="whitespace-pre-wrap font-normal">{{ $report->missing_knowledge }}</p>

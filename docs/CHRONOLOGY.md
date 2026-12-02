@@ -2,7 +2,7 @@
 
 Kept by the chronicler agent. One section per working day, oldest first.
 
-<!-- last-recorded-commit: f9a0cf7 -->
+<!-- last-recorded-commit: e18e43d -->
 
 ## Before git history (2026-10-18 to 2026-10-20)
 
@@ -772,14 +772,25 @@ Git history starts on 2026-10-21 with one large import of already-built work (`f
   - Tool `sort_messages` gained `kind` (problem / order, stored in `conversation_cases.kind`) and an optional `question`. The bot may ask a clarifying question only if no staff member wrote, its last question was answered, and `clarifications_asked` < 2. It introduces itself once per 12 hours.
   - The ticket notice adds "a manager will take it and answer you soon" only for bot-made tickets with no staff reply yet.
   - Migration `2026_12_01_000001`. 305 tests pass (SQLite). Not checked with real Telegram or Claude.
+- Bot in client groups, part B and request categories (`e18e43d`, pushed).
+  - Closing: sorting agent tool `sort_messages` gained `solved`. A ticket closes on the client's thanks only if one of ours answered (reason `thanks`, `client_verdict` = solved). The chat gets "Ticket #N «title» is completed. Opened ..., closed ..." with a "Not solved" button (client only, 3 days) that reopens the ticket and tells operators. Automatic closes (thanks, "Yes" button, silence) assign the most active ticket-taking employee; manual closes keep the chosen owner.
+  - AI report: new `TicketReporter` and scheduler task `crm:ticket-reports`. On open: an AI solution (from the client's words before our first answer plus knowledge search). After closing: a report with verdict (matched / partly / different / no_knowledge / not_in_chat), how it was solved, missing knowledge and a knowledge draft. Table `ticket_reports` (migration `2026_12_01_000002`). Two Haiku calls per ticket, only tickets younger than 48 h.
+  - Visibility: Admin only (`BOTS_TICKET_REPORTS_TO_OPERATORS` opens it later). Block on the ticket page with "Add to knowledge as a draft"; screen `/panel/ticket-reports` with 30-day totals.
+  - Request categories: tables `ticket_categories` and `conversation_cases.category_id` (migration `2026_12_01_000003`, seeds 11 categories: 8 orders with payment/delivery questions, 3 problems). Settings screen "Request categories" (`/panel/settings/categories`, admin only). The sorting agent gets the categories and local time, sets the ticket category and asks all missing points in one message; `clarify_max` raised to 3.
+  - Starting category texts are in English, written by the executor; the owner should review them.
+  - 311 tests pass (SQLite). Not checked with real Telegram or Claude.
 
 ### Decisions
 - Owner described the bot in client groups (`docs/PRODUCT.md`, section 4h): a message is a problem or an order; 5 minutes after it the bot greets, introduces itself as the RSG bot and clarifies; it creates a ticket and tells the chat a manager will answer; it closes on "rahmat"; the ticket goes to the most active employee; an AI report; for phone/AnyDesk cases the employee reports through private Telegram. The executor listed conflicts with earlier decisions (learning mode where the bot only records in groups; the 15-minute backup wait; the `auto_tickets` checkbox; the 30-minute "solved?" buttons; owner = first replier) and proposed defaults. Work split into parts A, B, C; owner said "start A".
 - Owner idea: for every ticket Claude makes its own solution from the knowledge base, and a report per ticket. Executor proposed two calls: on open, a solution; on close, a comparison with what staff did, a verdict, missing knowledge, and a knowledge draft for Admin. Stored in a table and shown on the ticket page; this becomes the core of E2. Executor's objections: chats miss calls and visits (closing needs a "how solved" line); the knowledge base is nearly empty; showing the AI solution to operators spoils the measurement. Recorded in `docs/PRODUCT.md`, section 6.
 - Didox: not ready, no code, only notes. Executor found no official page on getting a token: probably requested from Didox support (partner token for the integrating system); the user key is likely obtained by the server through login with INN and password (from an unofficial SDK, not confirmed). To ask Didox: test environment, read-only access, request limits. The token goes to the server `.env`.
 - Owner asked whether a daily report exists. Answer: no per-group or per-ticket report; only the 20:00 employee AI note and the accountant reminders.
+- Owner answered the open question: the AI solution is hidden from operators for the first month (Admin only). Owner then said "start B".
+- Owner asked for: a greeting by time of day in the client's language; the bot introduces itself as "Bot agent"; clarifying per kind of request. For scanners: brand (Newland, Mindeo, RSG), type (desktop, wireless, wired), quantity, payment method, delivery (no delivery: Yandex taxi paid by the client or the client's own car; if Yandex, ask location and contact and note in brackets that the client pays). Configurable categories for other products (printers, labels, receipt printers, POS, auto ID), not linked to the products table; the executor created the starting ones, the owner adds the missing. Built in `e18e43d`.
+- Told to the owner: no question is asked if our employee answered within 5 minutes (earlier rule); phone numbers stay masked from Claude.
 
 ### Open items / next steps
-- Question to owner: show the AI solution to operators while a ticket is open, or only after closing? Executor recommends hidden for the first month.
-- Server needs: `git pull`, `php artisan migrate --force` (migration `2026_12_01_000001`), `php artisan optimize`; set a test group to "Bot: on"; `BOTS_TICKET_AUTO_SORT` must not be false.
-- Parts B and C of the group bot are not built. Didox token pending from the owner.
+- Server needs: `git pull`, `php artisan migrate --force` (migrations `2026_12_01_000001`, `000002`, `000003`), `php artisan optimize`; set a test group to "Bot: on"; `BOTS_TICKET_AUTO_SORT` must not be false.
+- Owner: review the starting request category texts.
+- Not built: part C (employee report through private Telegram for "not seen in chat" cases) and the nightly Admin summary. Didox token pending from the owner.
+- Not verified: anything with real Telegram or Claude.

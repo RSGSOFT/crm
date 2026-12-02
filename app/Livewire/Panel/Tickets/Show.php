@@ -172,7 +172,7 @@ class Show extends Component
     private function ticket(): ConversationCase
     {
         return WorkspaceScope::apply(ConversationCase::query())
-            ->with(['conversation.contact', 'conversation.tags', 'company', 'location', 'assignee', 'openedBy', 'closedBy', 'report', 'category'])
+            ->with(['conversation.contact', 'conversation.tags', 'company', 'location', 'assignee', 'openedBy', 'closedBy', 'report.staffContact', 'category'])
             ->findOrFail($this->ticketId);
     }
 }

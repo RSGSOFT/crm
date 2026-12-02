@@ -2,6 +2,7 @@
 
 use App\Crm\EmployeeNotes;
 use App\Crm\SolvedQuestion;
+use App\Crm\StaffReports;
 use App\Crm\TaskBoard;
 use App\Crm\TaskFinder;
 use App\Crm\TicketReporter;
@@ -75,6 +76,14 @@ Schedule::call(fn () => TaskMonitor::run('crm:close-silent-tickets', function ()
 Schedule::call(fn () => TaskMonitor::run('crm:ticket-reports', function (): void {
     app(TicketReporter::class)->writeDue();
 }))->everyMinute()->name('crm:ticket-reports')->withoutOverlapping(5);
+
+/*
+| Part C: a ticket solved outside the chat. The owner is asked in private Telegram how it was solved,
+| reminded in working hours, and the report is written from the answer.
+*/
+Schedule::call(fn () => TaskMonitor::run('crm:staff-reports', function (): void {
+    app(StaffReports::class)->run();
+}))->everyMinute()->name('crm:staff-reports')->withoutOverlapping(5);
 
 /*
 | The accounting group: requests to the accountant become tasks, and open tasks are repeated
